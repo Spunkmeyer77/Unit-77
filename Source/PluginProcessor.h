@@ -47,6 +47,7 @@ public:
     std::atomic<bool> hostPlaying { false };
 
     static const char* knobId (int k);
+    static float knobDefault (int k);
     static const char* knobName (int k);
     static const char* faderId (int f);
     static const char* faderName (int f);

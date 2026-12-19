@@ -220,7 +220,7 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
     for (int k = 0; k < kpr77::kNumKnobs; ++k)
     {
         auto s = std::make_unique<KnobSlider> (img);
-        s->setDoubleClickReturnValue (true, 0.5);
+        s->setDoubleClickReturnValue (true, Diode77Processor::knobDefault (k));
         s->onValueChange = [this, k] { touchedKnob = k; touchTimer = 45; };
         addChildComponent (*s);
         soundAtts.push_back (std::make_unique<SliderAtt> (prm, Diode77Processor::knobId (k), *s));
@@ -369,8 +369,8 @@ void Diode77Editor::paint (juce::Graphics& g)
         {
             const auto b = soundKnobs[(size_t) kn]->getBounds().toFloat();
             g.drawFittedText (kKnobCaption[kn], juce::Rectangle<float> (b.getX() - 30 * k, b.getBottom() + 2 * k, b.getWidth() + 60 * k, 20 * k).toNearestInt(), juce::Justification::centred, 1);
-            // the calibrated position
-            const float a = 0.0f, r = b.getWidth() * 0.5f + 7 * k;
+            // the default position
+            const float a = juce::jmap (Diode77Processor::knobDefault (kn), -2.35f, 2.35f), r = b.getWidth() * 0.5f + 7 * k;
             g.setColour (kOrange); g.fillEllipse (b.getCentreX() + r * std::sin (a) - 3 * k, b.getCentreY() - r * std::cos (a) - 3 * k, 6 * k, 6 * k);
             g.setColour (kCream);
         }

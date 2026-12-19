@@ -47,6 +47,8 @@ int noteToVoice (int n)
 } // namespace
 
 const char* Diode77Processor::knobId (int k)    { return kKnobIds[k]; }
+// default knob positions: the calibrated sound is 0.5, except where the user chose another default
+float Diode77Processor::knobDefault (int k)      { return k == kpr77::SdSnappy ? 0.833f : 0.5f; }
 const char* Diode77Processor::knobName (int k)  { return kKnobNames[k]; }
 const char* Diode77Processor::faderId (int f)   { return kFaderIds[f]; }
 const char* Diode77Processor::faderName (int f) { return kFaderNames[f]; }
@@ -59,7 +61,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Diode77Processor::layout()
                                                             juce::NormalisableRange<float> (0.0f, 1.0f), 0.8f));
     for (int k = 0; k < kpr77::kNumKnobs; ++k)
         l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { kKnobIds[k], 1 }, kKnobNames[k],
-                                                            juce::NormalisableRange<float> (0.0f, 1.0f), 0.5f));
+                                                            juce::NormalisableRange<float> (0.0f, 1.0f), knobDefault (k)));
     l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "volume", 1 }, "Volume",
                                                         juce::NormalisableRange<float> (0.0f, 1.0f), 0.8f));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "clapAndCymbal", 1 }, "Clap + Cymbal", false));

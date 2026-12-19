@@ -84,6 +84,8 @@ doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, 
 if MAKE_MANUAL: doc.build(story, onFirstPage=page, onLaterPages=page)
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
+        chapter('Version 0.1.3',
+            Paragraph('- Snare drum: SNAPPY now starts higher by default (more snare wires); double-click the knob to return to it. The orange dot above each sound knob marks its default.', B)),
         chapter('Version 0.1.2',
             Paragraph('- New photorealistic panel: knobs, faders, keys and switches like the original hardware, with Transistor Labs branding. The window can be resized.<br/>'
                       '- Live LCD: step bars with printed step scales, a segment readout for the pattern, instrument and parameter values, and WRITE / LOCK / CHAIN / CMBN / ACC indicators.<br/>'
