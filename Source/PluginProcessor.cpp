@@ -63,6 +63,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout Diode77Processor::layout()
     l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "volume", 1 }, "Volume",
                                                         juce::NormalisableRange<float> (0.0f, 1.0f), 0.8f));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "clapAndCymbal", 1 }, "Clap + Cymbal", false));
+    l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "tempo", 1 }, "Tempo",
+                                                        juce::NormalisableRange<float> (40.0f, 250.0f, 0.1f), 120.0f));
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "modePlay", 1 }, "Mode Play", true));
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "editSound", 1 }, "Edit Sound", false));
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "light", 1 }, "LCD Light", false));
     return l;
 }
 
@@ -113,6 +118,21 @@ void Diode77Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     pullParams();
     const int n = buffer.getNumSamples();
 
+    // the beat, for the tempo LED: the host's when it plays, else the TEMPO knob's
+    double bpm = params.getRawParameterValue ("tempo")->load();
+    bool hostRuns = false; double ppq = 0;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+        {
+            if (auto b = pos->getBpm()) bpm = *b;
+            hostRuns = pos->getIsPlaying();
+            if (auto q = pos->getPpqPosition()) ppq = *q;
+        }
+    if (hostRuns) beatPhase.store (ppq - std::floor (ppq));
+    else { freePhase += n / getSampleRate() * bpm / 60.0; freePhase -= std::floor (freePhase); beatPhase.store (freePhase); }
+    hostBpm.store (bpm);
+    hostPlaying.store (hostRuns);
+
     // panel pads first, then the MIDI notes at their sample positions
     for (int r = padRead.load (std::memory_order_relaxed); r != padWrite.load (std::memory_order_acquire); r = (r + 1) % kPadQueue)
     {
@@ -128,6 +148,7 @@ void Diode77Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     {
         const auto msg = m.getMessage();
         if (! msg.isNoteOn()) continue;
+        midiCount.fetch_add (1);
         const int v = noteToVoice (msg.getNoteNumber());
         if (v < 0) continue;
         const int at = juce::jlimit (0, n, m.samplePosition);

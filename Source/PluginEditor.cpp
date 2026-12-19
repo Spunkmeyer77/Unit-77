@@ -1,153 +1,177 @@
 // Diode 77 - Transistor Labs. See PluginEditor.h.
 #include "PluginEditor.h"
+#include "Layout.h"
+#include "BinaryData.h"
 
 namespace
 {
-const juce::Colour kPanel (0xff1d1d1f), kPanelHi (0xff2b2b2e), kCream (0xffe9dfc6), kGold (0xffe7c07a),
-                   kOrange (0xffe8662a), kText (0xffe4e0d6), kDim (0xff8d8a83), kLcd (0xff9aa58a);
+using namespace layout;
+const juce::Colour kInk (0xff2a2a2a), kCream (0xffe8e0cc), kGold (0xffe7c07a), kOrange (0xffe8662a);
 
-const char* const kTabNames[] = { "BD", "SD", "LOW TOM", "HIGH TOM", "CLAP", "CLOSED HH", "OPEN HH", "CYMBAL", "ACCENT / METAL" };
-const char* const kPadNames[] = { "BD", "SD", "LOW TOM", "HIGH TOM", "CLAP", "CLOSED HH", "OPEN HH", "CYMBAL", "METRONOME" };
-// short knob captions (the parameter names carry the instrument)
-const char* const kKnobCaption[kpr77::kNumKnobs] = {
-    "TUNE", "DECAY", "ATTACK",
-    "TUNE", "DECAY", "SNAPPY", "SNAPPY DECAY",
-    "TUNE", "DECAY", "BEND",
-    "TUNE", "DECAY", "BEND",
-    "TONE", "DECAY", "REVERB", "REVERB DECAY",
-    "DECAY", "TONE",
-    "DECAY", "TONE",
-    "HIT DECAY", "RING DECAY", "TONE",
+// the instrument keys (KPR-77 order): what each plays
+//                            1      2      3       4       5       6       7       8
+constexpr int kRow1Voice[8] { -1,    -1,    kpr77::CY, kpr77::CP, kpr77::OH, kpr77::OH, kpr77::HT, kpr77::HT };
+constexpr int kRow2Voice[8] { kpr77::BD, kpr77::BD, kpr77::SD, kpr77::SD, kpr77::CH, kpr77::CH, kpr77::LT, kpr77::LT };
+// EDIT SOUND page for each voice (BD SD LT HT CP CH OH CY MT)
+constexpr int kVoicePage[kpr77::kNumVoices] { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+const char* const kPageName[9] { "BD", "SD", "LO TOM", "HI TOM", "CLAP", "CL HH", "OP HH", "CYMBAL", "ACC MT" };
+const char* const kVoiceName[kpr77::kNumVoices] { "BD", "SD", "LO TOM", "HI TOM", "CLAP", "CL HH", "OP HH", "CYMBAL", "METRO" };
+const char* const kKnobShort[kpr77::kNumKnobs] {
+    "TUNE", "DECAY", "ATTACK", "TUNE", "DECAY", "SNAPPY", "SN DCY", "TUNE", "DECAY", "BEND", "TUNE", "DECAY", "BEND",
+    "TONE", "DECAY", "REVERB", "RV DCY", "DECAY", "TONE", "DECAY", "TONE", "HIT DC", "RING D", "TONE", "ACCENT", "METAL" };
+const char* const kKnobCaption[kpr77::kNumKnobs] {
+    "TUNE", "DECAY", "ATTACK", "TUNE", "DECAY", "SNAPPY", "SNAPPY DECAY", "TUNE", "DECAY", "BEND", "TUNE", "DECAY", "BEND",
+    "TONE", "DECAY", "REVERB", "REVERB DECAY", "DECAY", "TONE", "DECAY", "TONE", "HIT DECAY", "RING DECAY", "TONE",
     "ACCENT AMOUNT", "METAL TUNE" };
+
+juce::Image load (const char* data, int size) { return juce::ImageCache::getFromMemory (data, size); }
 } // namespace
 
-// ---------------------------------------------------------------- look
-Diode77Look::Diode77Look()
+PanelImages::PanelImages()
 {
-    setColour (juce::Slider::textBoxTextColourId, kText);
-    setColour (juce::ToggleButton::textColourId, kText);
-    setColour (juce::ToggleButton::tickColourId, kGold);
-    setColour (juce::HyperlinkButton::textColourId, kGold);
+    panel = load (BinaryData::panel_jpg, BinaryData::panel_jpgSize);
+    knob = load (BinaryData::knob_png, BinaryData::knob_pngSize);
+    fader = load (BinaryData::fader_png, BinaryData::fader_pngSize);
+    keyUp = load (BinaryData::key_up_png, BinaryData::key_up_pngSize);
+    keyDown = load (BinaryData::key_down_png, BinaryData::key_down_pngSize);
+    startUp = load (BinaryData::start_up_png, BinaryData::start_up_pngSize);
+    startDown = load (BinaryData::start_down_png, BinaryData::start_down_pngSize);
+    inter = juce::Typeface::createSystemTypefaceFor (BinaryData::InterBold_otf, BinaryData::InterBold_otfSize);
+    serif = juce::Typeface::createSystemTypefaceFor (BinaryData::DejaVuSerifBoldItalic_ttf, BinaryData::DejaVuSerifBoldItalic_ttfSize);
+    symbols = juce::Typeface::createSystemTypefaceFor (BinaryData::DejaVuSansBold_ttf, BinaryData::DejaVuSansBold_ttfSize);
 }
 
-void Diode77Look::drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float, float,
-                                    juce::Slider::SliderStyle, juce::Slider&)
+// ---------------------------------------------------------------- parts
+void KnobSlider::paint (juce::Graphics& g)
 {
-    const float cx = x + w * 0.5f;
-    // scale ticks
-    g.setColour (kDim.withAlpha (0.6f));
-    for (int i = 0; i <= 10; ++i)
-    {
-        const float ty = (float) y + 10 + (h - 20) * i / 10.0f;
-        g.drawLine (cx - 22, ty, cx - 12, ty, 1.0f);
-        g.drawLine (cx + 12, ty, cx + 22, ty, 1.0f);
-    }
-    // slot
-    g.setColour (juce::Colours::black);
-    g.fillRoundedRectangle (cx - 4, (float) y + 6, 8, (float) h - 12, 3);
-    // cap
-    const juce::Rectangle<float> cap (cx - 15, pos - 13, 30, 26);
-    g.setGradientFill (juce::ColourGradient (kGold.brighter (0.25f), cap.getX(), cap.getY(), kGold.darker (0.35f), cap.getX(), cap.getBottom(), false));
-    g.fillRoundedRectangle (cap, 3);
+    const auto b = getLocalBounds().toFloat();
+    const float d = juce::jmin (b.getWidth(), b.getHeight());
+    const auto c = b.getCentre();
+    const float angle = juce::jmap ((float) valueToProportionOfLength (getValue()), -2.35f, 2.35f);
+    // contact shadow
+    g.setColour (juce::Colours::black.withAlpha (0.45f));
+    g.fillEllipse (c.x - d * 0.47f + d * 0.03f, c.y - d * 0.47f + d * 0.05f, d * 0.94f, d * 0.94f);
+    const float s = d / (float) img.knob.getWidth();
+    g.drawImageTransformed (img.knob, juce::AffineTransform::translation (-img.knob.getWidth() * 0.5f, -img.knob.getHeight() * 0.5f)
+                                          .rotated (angle).scaled (s).translated (c.x, c.y), false);
+}
+
+void FaderSlider::paint (juce::Graphics& g)
+{
+    const float p = (float) valueToProportionOfLength (getValue());
+    const float w = (float) getWidth() * 0.86f, h = w * img.fader.getHeight() / (float) img.fader.getWidth();
+    const float cy = juce::jmap (p, travelBottom, travelTop);
+    const juce::Rectangle<float> r (getWidth() * 0.5f - w * 0.5f, cy - h * 0.5f, w, h);
     g.setColour (juce::Colours::black.withAlpha (0.5f));
-    g.drawRoundedRectangle (cap, 3, 1);
-    g.drawLine (cap.getX() + 4, cap.getCentreY(), cap.getRight() - 4, cap.getCentreY(), 1.5f);
+    g.fillRoundedRectangle (r.translated (w * 0.05f, w * 0.12f).reduced (w * 0.04f), w * 0.08f);
+    g.drawImage (img.fader, r);
 }
 
-void Diode77Look::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float start, float end,
-                                    juce::Slider&)
+void PanelKey::paintButton (juce::Graphics& g, bool, bool down)
 {
-    const auto r = juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h).reduced (6);
-    const float rad = juce::jmin (r.getWidth(), r.getHeight()) * 0.5f;
-    const auto c = r.getCentre();
-    // ring of dots
-    g.setColour (kDim);
-    for (int i = 0; i <= 10; ++i)
+    const bool pressed = down || latched;
+    const auto& im = isOrange ? (pressed ? img.startDown : img.startUp) : (pressed ? img.keyDown : img.keyUp);
+    auto b = getLocalBounds().toFloat();
+    const float w = b.getWidth() * (pressed ? 0.97f : 1.0f);
+    const float h = w * im.getHeight() / (float) im.getWidth();
+    const juce::Rectangle<float> r (b.getCentreX() - w * 0.5f, b.getCentreY() - h * 0.5f + (pressed ? b.getHeight() * 0.02f : 0), w, h);
+    if (! pressed)
     {
-        const float a = start + (end - start) * i / 10.0f;
-        g.fillEllipse (c.x + (rad + 2) * std::sin (a) - 1.2f, c.y - (rad + 2) * std::cos (a) - 1.2f, 2.4f, 2.4f);
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.fillRoundedRectangle (r.translated (w * 0.03f, w * 0.06f).reduced (w * 0.03f), w * 0.08f);
     }
-    // the calibrated position (knob at 0.5)
-    const float mid = start + (end - start) * 0.5f;
-    g.setColour (kOrange);
-    g.fillEllipse (c.x + (rad + 2) * std::sin (mid) - 2.0f, c.y - (rad + 2) * std::cos (mid) - 2.0f, 4.0f, 4.0f);
-    const float kr = rad - 4;
-    g.setGradientFill (juce::ColourGradient (kGold.brighter (0.3f), c.x - kr, c.y - kr, kGold.darker (0.5f), c.x + kr, c.y + kr, true));
-    g.fillEllipse (c.x - kr, c.y - kr, kr * 2, kr * 2);
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.drawEllipse (c.x - kr, c.y - kr, kr * 2, kr * 2, 1.0f);
-    const float a = start + (end - start) * pos;
-    g.setColour (juce::Colours::black.withAlpha (0.8f));
-    g.drawLine (c.x + kr * 0.15f * std::sin (a), c.y - kr * 0.15f * std::cos (a), c.x + kr * 0.9f * std::sin (a), c.y - kr * 0.9f * std::cos (a), 2.2f);
-}
-
-void Diode77Look::drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool down)
-{
-    auto r = b.getLocalBounds().toFloat().reduced (2);
-    const bool on = b.getToggleState();
-    juce::Colour top = b.getProperties()["orange"] ? kOrange : kCream;
-    if (on) top = kGold;
-    if (down) top = top.darker (0.25f);
-    else if (over) top = top.brighter (0.08f);
-    g.setColour (juce::Colours::black.withAlpha (0.6f));
-    g.fillRoundedRectangle (r.translated (0, 2), 4);
-    g.setGradientFill (juce::ColourGradient (top.brighter (0.15f), r.getX(), r.getY(), top.darker (0.15f), r.getX(), r.getBottom(), false));
-    g.fillRoundedRectangle (down ? r.translated (0, 1) : r, 4);
-    const float lamp = (float) b.getProperties()["lamp"];
-    if (lamp > 0.01f)
+    g.drawImage (im, r);
+    // corner triangle (bar-select number on keys 1-10, plain on D.C.)
+    if (corner > 0 || mark)
     {
-        g.setColour (juce::Colour (0xffff3b2f).withAlpha (lamp));
-        g.fillEllipse (r.getRight() - 12, r.getY() + 5, 6, 6);
+        const float t = w * 0.24f, x0 = r.getX() + w * 0.06f, y0 = r.getY() + w * 0.05f;
+        juce::Path tri; tri.addTriangle (x0, y0, x0 + t, y0, x0, y0 + t);
+        g.setColour (juce::Colour (0xff191919)); g.fillPath (tri);
+        if (corner > 0)
+        {
+            g.setColour (juce::Colour (0xffebe6d7));
+            g.setFont (juce::FontOptions (img.inter).withHeight (w * 0.11f));
+            g.drawText (juce::String (corner % 10), juce::Rectangle<float> (x0 + w * 0.02f, y0, t * 0.5f, t * 0.5f), juce::Justification::centred);
+        }
+    }
+    if (text.isNotEmpty())
+    {
+        const bool big = text.length() <= 2;
+        g.setColour (isOrange ? juce::Colours::white : kInk);
+        if (useSerif) g.setFont (juce::FontOptions (img.serif).withHeight (w * 0.25f));
+        else g.setFont (juce::FontOptions (img.inter).withHeight (w * (big ? 0.40f : 0.17f)));
+        g.drawFittedText (text, r.reduced (w * 0.06f).toNearestInt(), juce::Justification::centred, 2, 1.0f);
     }
 }
 
-void Diode77Look::drawButtonText (juce::Graphics& g, juce::TextButton& b, bool, bool down)
+void SlideSwitch::paintButton (juce::Graphics& g, bool, bool)
 {
-    g.setColour (b.getProperties()["orange"] ? juce::Colours::white : juce::Colour (0xff222222));
-    g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-    g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (4).translated (0, down ? 1 : 0), juce::Justification::centred, 2);
+    const auto b = getLocalBounds().toFloat();
+    const float k = b.getHeight() / 30.0f;   // design: the nub 34 x 28 inside a 100 x 30 area
+    const float cx = b.getCentreX() + (getToggleState() ? 1.0f : -1.0f) * layout::kSwitchTravel * 0.5f * k;
+    const juce::Rectangle<float> nub (cx - 17 * k, b.getCentreY() - 14 * k, 34 * k, 28 * k);
+    g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRoundedRectangle (nub.translated (2 * k, 3 * k), 3 * k);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffeccb86), nub.getX(), nub.getY(), juce::Colour (0xffc99a52), nub.getX(), nub.getBottom(), false));
+    g.fillRoundedRectangle (nub, 3 * k);
+    g.setColour (juce::Colour (0xff7a5e34)); g.drawRoundedRectangle (nub, 3 * k, 1.5f * k);
+    g.setColour (juce::Colour (0xff9a7848)); g.drawLine (cx, nub.getY() + 4 * k, cx, nub.getBottom() - 4 * k, 1.5f * k);
+}
+
+void LightButton::paintButton (juce::Graphics& g, bool, bool down)
+{
+    const auto b = getLocalBounds().toFloat().reduced (1);
+    const bool on = down || getToggleState();
+    g.setColour (juce::Colours::black.withAlpha (on ? 0.0f : 0.25f));
+    g.fillRoundedRectangle (b.translated (0, 2), 4);
+    g.setGradientFill (juce::ColourGradient (on ? juce::Colour (0xff1a1a1c) : juce::Colour (0xff3a3a3e), b.getX(), b.getY(), juce::Colour (0xff141416), b.getX(), b.getBottom(), false));
+    g.fillRoundedRectangle (on ? b.translated (0, 1.5f) : b, 4);
+}
+
+void Led::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat();
+    const float r = b.getWidth() * 0.5f, cx = b.getCentreX(), cy = b.getCentreY(), rl = r * 0.35f;
+    if (lit)
+    {
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0x88ff3a20), cx, cy, juce::Colour (0x00ff3a20), cx + r, cy, true));
+        g.fillEllipse (b);
+    }
+    g.setColour (juce::Colour (0xff281e1e)); g.fillEllipse (cx - rl * 1.33f, cy - rl * 1.33f, rl * 2.66f, rl * 2.66f);
+    g.setColour (lit ? juce::Colour (0xffff4a2d) : juce::Colour (0xff78120e)); g.fillEllipse (cx - rl, cy - rl, rl * 2, rl * 2);
+    g.setColour (lit ? juce::Colour (0xccffc8be) : juce::Colour (0x99be5a50)); g.fillEllipse (cx - rl * 0.5f, cy - rl * 0.65f, rl * 0.5f, rl * 0.5f);
 }
 
 // ---------------------------------------------------------------- about
 AboutOverlay::AboutOverlay()
 {
-    addAndMakeVisible (store);
-    addAndMakeVisible (mail);
-    store.setFont (juce::FontOptions (15.0f), false);
-    mail.setFont (juce::FontOptions (15.0f), false);
+    addAndMakeVisible (store); addAndMakeVisible (mail);
+    store.setFont (juce::FontOptions (15.0f), false); mail.setFont (juce::FontOptions (15.0f), false);
+    store.setColour (juce::HyperlinkButton::textColourId, kGold); mail.setColour (juce::HyperlinkButton::textColourId, kGold);
 }
 
 void AboutOverlay::paint (juce::Graphics& g)
 {
     g.fillAll (juce::Colours::black.withAlpha (0.72f));
     auto card = getLocalBounds().withSizeKeepingCentre (460, 300).toFloat();
-    g.setGradientFill (juce::ColourGradient (kPanelHi, card.getX(), card.getY(), kPanel, card.getX(), card.getBottom(), false));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2b2b2e), card.getX(), card.getY(), juce::Colour (0xff1d1d1f), card.getX(), card.getBottom(), false));
     g.fillRoundedRectangle (card, 12);
-    g.setColour (kGold);
-    g.drawRoundedRectangle (card, 12, 1.5f);
-    // hexagon "TR" mark
-    juce::Path hex;
-    const auto hc = juce::Point<float> (card.getCentreX(), card.getY() + 62);
+    g.setColour (kOrange); g.drawRoundedRectangle (card, 12, 1.5f);
+    juce::Path hex; const auto hc = juce::Point<float> (card.getCentreX(), card.getY() + 62);
     for (int i = 0; i < 6; ++i)
     {
         const float a = juce::MathConstants<float>::pi / 3 * i + juce::MathConstants<float>::pi / 6;
-        const auto p = hc + juce::Point<float> (std::cos (a), std::sin (a)) * 30.0f;
-        if (i == 0) hex.startNewSubPath (p); else hex.lineTo (p);
+        const auto pt = hc + juce::Point<float> (std::cos (a), std::sin (a)) * 30.0f;
+        if (i == 0) hex.startNewSubPath (pt); else hex.lineTo (pt);
     }
-    hex.closeSubPath();
-    g.strokePath (hex, juce::PathStrokeType (2.5f));
-    g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
-    g.drawText ("TR", juce::Rectangle<float> (hc.x - 30, hc.y - 14, 60, 28), juce::Justification::centred);
-    g.setColour (kText);
-    g.setFont (juce::FontOptions (26.0f, juce::Font::bold));
+    hex.closeSubPath(); g.strokePath (hex, juce::PathStrokeType (2.5f));
+    g.setFont (juce::FontOptions (20.0f, juce::Font::bold)); g.drawText ("TR", juce::Rectangle<float> (hc.x - 30, hc.y - 14, 60, 28), juce::Justification::centred);
+    g.setColour (juce::Colour (0xffe4e0d6)); g.setFont (juce::FontOptions (26.0f, juce::Font::bold));
     g.drawText ("DIODE 77", card.withY (card.getY() + 104).withHeight (32), juce::Justification::centred);
-    g.setFont (juce::FontOptions (14.0f));
-    g.setColour (kDim);
-    g.drawText ("Programmable rhythm composer  -  engine preview", card.withY (card.getY() + 138).withHeight (20), juce::Justification::centred);
+    g.setFont (juce::FontOptions (14.0f)); g.setColour (juce::Colour (0xff8d8a83));
+    g.drawText ("Programmable rhythm composer", card.withY (card.getY() + 138).withHeight (20), juce::Justification::centred);
     g.setColour (kGold);
     g.drawText (juce::String ("Version ") + JucePlugin_VersionString + "   -   Transistor Labs", card.withY (card.getY() + 162).withHeight (20), juce::Justification::centred);
-    g.setColour (kDim);
-    g.setFont (juce::FontOptions (12.0f));
+    g.setColour (juce::Colour (0xff8d8a83)); g.setFont (juce::FontOptions (12.0f));
     g.drawText ("Click anywhere to close", card.withY (card.getBottom() - 30).withHeight (20), juce::Justification::centred);
 }
 
@@ -159,10 +183,10 @@ void AboutOverlay::resized()
 }
 
 // ---------------------------------------------------------------- editor
-std::vector<int> Diode77Editor::knobsOf (int tab)
+std::vector<int> Diode77Editor::knobsOf (int page)
 {
     using namespace kpr77;
-    switch (tab)
+    switch (page)
     {
         case 0: return { BdTune, BdDecay, BdAttack };
         case 1: return { SdTune, SdDecay, SdSnappy, SdSnappyDecay };
@@ -178,89 +202,139 @@ std::vector<int> Diode77Editor::knobsOf (int tab)
 
 Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), proc (p)
 {
-    setLookAndFeel (&look);
-    auto makeSlider = [this] (const char* id, const juce::String& name, juce::Slider::SliderStyle style)
-    {
-        Labeled l;
-        l.s = std::make_unique<juce::Slider> (style, juce::Slider::NoTextBox);
-        l.s->setDoubleClickReturnValue (true, style == juce::Slider::LinearVertical ? 0.8 : 0.5);
-        l.s->setPopupDisplayEnabled (true, true, this);
-        l.a = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.params, id, *l.s);
-        l.name = name;
-        addChildComponent (*l.s);
-        return l;
-    };
+    auto& prm = proc.params;
+    for (auto* k : { &tempoKnob, &volumeKnob }) { k->setDoubleClickReturnValue (true, k == &tempoKnob ? 120.0 : 0.8); addAndMakeVisible (*k); }
+    tempoAtt = std::make_unique<SliderAtt> (prm, "tempo", tempoKnob);
+    volumeAtt = std::make_unique<SliderAtt> (prm, "volume", volumeKnob);
+    tempoKnob.setDoubleClickReturnValue (true, 120.0); volumeKnob.setDoubleClickReturnValue (true, 0.8);
     for (int f = 0; f < kpr77::kNumFaders; ++f)
-        faders.push_back (makeSlider (Diode77Processor::faderId (f), juce::String (Diode77Processor::faderName (f)).toUpperCase(), juce::Slider::LinearVertical));
+    {
+        faders[(size_t) f] = std::make_unique<FaderSlider> (img);
+        faders[(size_t) f]->setDoubleClickReturnValue (true, 0.8);
+        addAndMakeVisible (*faders[(size_t) f]);
+        faderAtts[(size_t) f] = std::make_unique<SliderAtt> (prm, Diode77Processor::faderId (f), *faders[(size_t) f]);
+    }
     for (int k = 0; k < kpr77::kNumKnobs; ++k)
-        knobs.push_back (makeSlider (Diode77Processor::knobId (k), kKnobCaption[k], juce::Slider::RotaryHorizontalVerticalDrag));
-    volume = makeSlider ("volume", "VOLUME", juce::Slider::RotaryHorizontalVerticalDrag);
-    volume.s->setVisible (true);
-    bothAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.params, "clapAndCymbal", both);
-    addAndMakeVisible (both);
-
-    soundButton.setClickingTogglesState (true);
-    soundButton.onClick = [this] { showPage(); };
-    addAndMakeVisible (soundButton);
-    for (int t = 0; t < 9; ++t)
     {
-        auto b = std::make_unique<juce::TextButton> (kTabNames[t]);
-        b->setRadioGroupId (77);
-        b->setClickingTogglesState (true);
-        b->onClick = [this, t] { soundVoice = t; showPage(); };
-        addChildComponent (*b);
-        voiceTabs.push_back (std::move (b));
+        auto s = std::make_unique<KnobSlider> (img);
+        s->setDoubleClickReturnValue (true, 0.5);
+        s->onValueChange = [this, k] { touchedKnob = k; touchTimer = 45; };
+        addChildComponent (*s);
+        soundAtts.push_back (std::make_unique<SliderAtt> (prm, Diode77Processor::knobId (k), *s));
+        soundKnobs.push_back (std::move (s));
     }
-    voiceTabs[0]->setToggleState (true, juce::dontSendNotification);
+    touchedKnob = -1; touchTimer = 0;   // the attachments set the values above; nothing was touched yet
 
-    for (int v = 0; v < kpr77::kNumVoices; ++v)
+    addAndMakeVisible (modeSwitch); addAndMakeVisible (editSwitch); addAndMakeVisible (lightButton);
+    modeAtt = std::make_unique<ButtonAtt> (prm, "modePlay", modeSwitch);
+    editAtt = std::make_unique<ButtonAtt> (prm, "editSound", editSwitch);
+    lightAtt = std::make_unique<ButtonAtt> (prm, "light", lightButton);
+    editSwitch.onStateChange = [this] { showPage(); };
+    addAndMakeVisible (ledTempo); addAndMakeVisible (ledRecord); addAndMakeVisible (lcd);
+
+    // keys: 1-16, FUNC SET, A, B, C, CHAIN I, CHAIN II, BASIC, CHAIN WRITE, STEP DOWN, STEP UP, D.C., D.S., START/STOP
+    for (int i = 0; i < 16; ++i)
+        keys.push_back (std::make_unique<PanelKey> (img, juce::String (i + 1), false, i < 10 ? i + 1 : 0, false, false));
+    const char* right[] = { "", "A", "B", "C", "CHAIN\nI", "CHAIN\nII", "BASIC", "CHAIN\nWRITE", "STEP\nDOWN", "STEP\nUP", "D.C.", "D.S.", "START/\nSTOP" };
+    for (int i = 0; i < 13; ++i)
+        keys.push_back (std::make_unique<PanelKey> (img, right[i], i == 12, 0, i == 10, i == 10 || i == 11));
+    for (int i = 0; i < (int) keys.size(); ++i)
     {
-        auto b = std::make_unique<juce::TextButton> (kPadNames[v]);
-        b->onClick = [this, v] { proc.padHit ((kpr77::Voice) v, accentPad.getToggleState()); };
-        addAndMakeVisible (*b);
-        pads.push_back (std::move (b));
+        keys[(size_t) i]->onClick = [this, i] { keyPressed (i); };
+        keys[(size_t) i]->setTriggeredOnMouseDown (true);
+        addAndMakeVisible (*keys[(size_t) i]);
     }
-    accentPad.setClickingTogglesState (true);
-    accentPad.getProperties().set ("orange", true);
-    addAndMakeVisible (accentPad);
-    lastHits.assign (kpr77::kNumVoices, 0);
-    lamps.assign (kpr77::kNumVoices, 0.0f);
 
     addChildComponent (about);
-    setSize (1040, 600);
+    setResizable (true, true);
+    setResizeLimits (954, 372, 2544, 992);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio (kPanelW / kPanelH);
+    setSize (1272, 496);
     showPage();
     startTimerHz (30);
 }
 
-Diode77Editor::~Diode77Editor() { setLookAndFeel (nullptr); }
+Diode77Editor::~Diode77Editor() = default;
+
+juce::Rectangle<int> Diode77Editor::at (float cx, float cy, float w, float h) const
+{
+    const float k = scale();
+    return juce::Rectangle<float> ((cx - w * 0.5f) * k, (cy - h * 0.5f) * k, w * k, h * k).toNearestInt();
+}
 
 void Diode77Editor::showPage()
 {
-    const bool sound = soundButton.getToggleState();
-    for (auto& f : faders) f.s->setVisible (! sound);
-    for (auto& t : voiceTabs) t->setVisible (sound);
-    const auto mine = knobsOf (soundVoice);
+    const bool sound = editSwitch.getToggleState();
+    for (auto& f : faders) f->setVisible (! sound);
+    const auto mine = knobsOf (soundPage);
     for (int k = 0; k < kpr77::kNumKnobs; ++k)
-        knobs[(size_t) k].s->setVisible (sound && std::find (mine.begin(), mine.end(), k) != mine.end());
+        soundKnobs[(size_t) k]->setVisible (sound && std::find (mine.begin(), mine.end(), k) != mine.end());
     resized();
     repaint();
 }
 
+void Diode77Editor::keyPressed (int i)
+{
+    if (i < 16)
+    {
+        const int v = i < 8 ? kRow1Voice[i] : kRow2Voice[i - 8];
+        if (v < 0)   // keys 1 and 2: ACCENT - arms an accent on the next hits (the KPR-77 holds it down)
+        {
+            accentArmed = ! accentArmed;
+            keys[0]->latched = keys[1]->latched = accentArmed;
+            keys[0]->repaint(); keys[1]->repaint();
+            if (editSwitch.getToggleState()) { soundPage = 8; showPage(); }
+            return;
+        }
+        proc.padHit ((kpr77::Voice) v, accentArmed);
+        if (editSwitch.getToggleState()) { soundPage = kVoicePage[v]; showPage(); }
+    }
+    // the sequencer keys come with the sequencer
+}
+
 void Diode77Editor::timerCallback()
 {
+    // LEDs: tempo (beat flash), record / MIDI in
+    const double ph = proc.beatPhase.load();
+    ledTempo.setLit (ph < 0.18);
+    const int mc = proc.midiCount.load();
+    if (mc != lastMidi) { lastMidi = mc; midiFlash = 4; }
+    ledRecord.setLit (midiFlash-- > 0 || ! modeSwitch.getToggleState());
+
     for (int v = 0; v < kpr77::kNumVoices; ++v)
     {
         const int c = proc.hitCount[(size_t) v].load();
-        if (c != lastHits[(size_t) v]) { lastHits[(size_t) v] = c; lamps[(size_t) v] = 1.0f; }
-        else lamps[(size_t) v] *= 0.8f;
-        pads[(size_t) v]->getProperties().set ("lamp", lamps[(size_t) v]);
-        pads[(size_t) v]->repaint();
+        if (c != lastHits[(size_t) v]) { lastHits[(size_t) v] = c; lastVoice = v; }
     }
+
+    // the LCD
+    blink = (blink + 1) % 16;
+    LcdState s = lcd.getState();
+    s.light = lightButton.getToggleState();
+    s.blinkOn = blink < 10;
+    s.length = 16; s.hits = 0x1111u;   // until the sequencer: a four-on-the-floor grid
+    s.playStep = proc.hostPlaying.load() ? (int) std::fmod (proc.beatPhase.load() * 4.0, 16.0) : -1;
+    s.annunciators = (modeSwitch.getToggleState() ? 0 : LcdState::Write) | (accentArmed ? LcdState::Accent : 0);
+    if (touchTimer > 0 && touchedKnob >= 0)
+    {
+        --touchTimer;
+        const float v = (float) soundKnobs[(size_t) touchedKnob]->getValue();
+        const int pct = juce::roundToInt ((v - 0.5f) * 200.0f);
+        s.line1 = kKnobShort[touchedKnob];
+        s.line2 = (pct > 0 ? "+" : "") + juce::String (pct);
+    }
+    else
+    {
+        s.line1 = editSwitch.getToggleState() ? juce::String ("SOUND") : juce::String ("A-01");
+        s.line2 = editSwitch.getToggleState() ? juce::String (kPageName[soundPage]) : (lastVoice >= 0 ? juce::String (kVoiceName[lastVoice]) : juce::String());
+    }
+    lcd.setState (s);
 }
 
 void Diode77Editor::mouseDown (const juce::MouseEvent& e)
 {
-    if (logoArea.contains (e.getPosition()))
+    const float k = scale();
+    if (juce::Rectangle<float> (kLogoX * k, kLogoY * k, kLogoW * k, kLogoH * k).contains (e.position))
     {
         about.setBounds (getLocalBounds());
         about.setVisible (true);
@@ -270,91 +344,76 @@ void Diode77Editor::mouseDown (const juce::MouseEvent& e)
 
 void Diode77Editor::paint (juce::Graphics& g)
 {
-    g.setGradientFill (juce::ColourGradient (kPanelHi, 0, 0, kPanel, 0, (float) getHeight(), false));
-    g.fillAll();
-    // header
-    g.setColour (kText);
-    g.setFont (juce::FontOptions (34.0f, juce::Font::bold));
-    g.drawText ("DIODE 77", 28, 18, 220, 40, juce::Justification::centredLeft);
-    g.setColour (kOrange);
-    g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
-    g.drawText ("PROGRAMMABLE RHYTHM  -  ENGINE PREVIEW", 236, 30, 420, 20, juce::Justification::centredLeft);
-    // version window (an LCD-coloured plate)
-    const juce::Rectangle<float> lcd (660, 20, 150, 36);
-    g.setColour (kLcd);
-    g.fillRoundedRectangle (lcd, 4);
-    g.setColour (juce::Colour (0xff2c3324));
-    g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 18.0f, juce::Font::bold));
-    g.drawText (juce::String ("v") + JucePlugin_VersionString, lcd, juce::Justification::centred);
-    // logo (opens the About window)
-    g.setColour (kGold);
-    g.setFont (juce::FontOptions (16.0f, juce::Font::bold));
-    g.drawText ("TRANSISTOR LABS", logoArea, juce::Justification::centredRight);
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+    g.drawImage (img.panel, getLocalBounds().toFloat());
 
-    // fader / sound area plate
-    g.setColour (juce::Colours::black.withAlpha (0.35f));
-    g.fillRoundedRectangle (faderArea.toFloat(), 8);
-    g.setColour (kText);
-    g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
-    if (! soundButton.getToggleState())
+    if (editSwitch.getToggleState())
     {
-        for (auto& f : faders)
-            g.drawText (f.name, f.s->getBounds().withY (f.s->getBottom() + 2).withHeight (16).expanded (14, 0), juce::Justification::centred);
-        g.setColour (kDim);
-        g.drawText ("MAX", faderArea.getX() + 8, faderArea.getY() + 10, 40, 14, juce::Justification::centredLeft);
-        g.drawText ("MIN", faderArea.getX() + 8, faders[0].s->getBottom() - 16, 40, 14, juce::Justification::centredLeft);
-    }
-    else
-    {
+        // the fader area turns into the sound page: a dark plate with the instrument's knobs
+        const float k = scale();
+        const juce::Rectangle<float> area (kFaderAreaX * k, kFaderAreaY * k, kFaderAreaW * k, kFaderAreaH * k);
+        g.setColour (juce::Colour (0xff202022)); g.fillRoundedRectangle (area.reduced (4 * k), 6 * k);
+        g.setColour (juce::Colour (0xff101012)); g.drawRoundedRectangle (area.reduced (4 * k), 6 * k, 2 * k);
         g.setColour (kGold);
-        g.setFont (juce::FontOptions (16.0f, juce::Font::bold));
-        g.drawText (juce::String ("SOUND  -  ") + kTabNames[soundVoice], faderArea.getX() + 20, faderArea.getY() + 64, 400, 22, juce::Justification::centredLeft);
-        g.setColour (kText);
-        g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
-        for (int k : knobsOf (soundVoice))
-            g.drawText (knobs[(size_t) k].name, knobs[(size_t) k].s->getBounds().withY (knobs[(size_t) k].s->getBottom()).withHeight (16).expanded (20, 0), juce::Justification::centred);
-        g.setColour (kDim);
-        g.setFont (juce::FontOptions (11.0f));
-        g.drawText ("Orange dot = the calibrated KPR-77 setting. Double-click a knob to return to it.", faderArea.getX() + 20, faderArea.getBottom() - 26, 600, 16, juce::Justification::centredLeft);
+        g.setFont (juce::FontOptions (img.inter).withHeight (24 * k));
+        g.drawText (juce::String ("EDIT SOUND  -  ") + kPageName[soundPage], area.withHeight (44 * k).reduced (18 * k, 0), juce::Justification::centredLeft);
+        g.setColour (juce::Colour (0xff9a968c));
+        g.setFont (juce::FontOptions (img.inter).withHeight (15 * k));
+        g.drawText ("PRESS AN INSTRUMENT KEY TO CHOOSE IT", area.withTrimmedTop (area.getHeight() - 34 * k).reduced (18 * k, 0), juce::Justification::centredLeft);
+        g.setColour (kCream);
+        g.setFont (juce::FontOptions (img.inter).withHeight (16 * k));
+        for (int kn : knobsOf (soundPage))
+        {
+            const auto b = soundKnobs[(size_t) kn]->getBounds().toFloat();
+            g.drawFittedText (kKnobCaption[kn], juce::Rectangle<float> (b.getX() - 30 * k, b.getBottom() + 2 * k, b.getWidth() + 60 * k, 20 * k).toNearestInt(), juce::Justification::centred, 1);
+            // the calibrated position
+            const float a = 0.0f, r = b.getWidth() * 0.5f + 7 * k;
+            g.setColour (kOrange); g.fillEllipse (b.getCentreX() + r * std::sin (a) - 3 * k, b.getCentreY() - r * std::cos (a) - 3 * k, 6 * k, 6 * k);
+            g.setColour (kCream);
+        }
     }
-    g.setColour (kText);
-    g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
-    g.drawText ("VOLUME", volume.s->getBounds().withY (volume.s->getBottom()).withHeight (16), juce::Justification::centred);
+}
 
-    // pad strip
-    g.setColour (kCream.withAlpha (0.9f));
-    g.fillRoundedRectangle (padArea.toFloat(), 8);
-    g.setColour (juce::Colour (0xff2a3446));
-    g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
-    g.drawText ("TEST PADS  (or play MIDI notes: GM drum map)", padArea.getX() + 14, padArea.getY() + 6, 500, 16, juce::Justification::centredLeft);
+void Diode77Editor::paintOverChildren (juce::Graphics& g)
+{
+    // version, printed small on the LCD frame
+    const float k = scale();
+    g.setColour (juce::Colour (0xff505050));
+    g.setFont (juce::FontOptions (img.inter).withHeight (15 * k));
+    g.drawText (juce::String ("v") + JucePlugin_VersionString, juce::Rectangle<float> ((kVersion.x - 120) * k, (kVersion.y - 10) * k, 120 * k, 20 * k), juce::Justification::centredRight);
 }
 
 void Diode77Editor::resized()
 {
-    logoArea = { getWidth() - 220, 22, 196, 30 };
-    faderArea = { 20, 76, getWidth() - 220, 330 };
-    padArea = { 20, 424, getWidth() - 40, 156 };
-
-    // faders
-    const int fw = faderArea.getWidth() / (int) faders.size();
-    for (int i = 0; i < (int) faders.size(); ++i)
-        faders[(size_t) i].s->setBounds (faderArea.getX() + i * fw + fw / 2 - 26, faderArea.getY() + 16, 52, faderArea.getHeight() - 48);
-    // sound page
-    soundButton.setBounds (faderArea.getRight() + 30, faderArea.getY(), 140, 44);
-    soundButton.getProperties().set ("orange", soundButton.getToggleState());
-    const int tw = (faderArea.getWidth() - 20) / 9;
-    for (int t = 0; t < 9; ++t)
-        voiceTabs[(size_t) t]->setBounds (faderArea.getX() + 10 + t * tw, faderArea.getY() + 12, tw - 4, 44);
-    const auto mine = knobsOf (soundVoice);
+    const float k = scale();
+    tempoKnob.setBounds (at (kTempoKnob.x, kTempoKnob.y, kKnobW, kKnobW));
+    volumeKnob.setBounds (at (kVolumeKnob.x, kVolumeKnob.y, kKnobW, kKnobW));
+    for (int f = 0; f < kpr77::kNumFaders; ++f)
+    {
+        auto& fd = *faders[(size_t) f];
+        const float top = kFaderTop - 40, bottom = kFaderBottom + 40;
+        fd.setBounds (at (kFaderX[f], (top + bottom) * 0.5f, kFaderCapW * 1.25f, bottom - top));
+        fd.travelTop = 40 * k; fd.travelBottom = (bottom - top - 40) * k;
+    }
+    const auto mine = knobsOf (soundPage);
     for (size_t i = 0; i < mine.size(); ++i)
-        knobs[(size_t) mine[i]].s->setBounds (faderArea.getX() + 40 + (int) i * 170, faderArea.getY() + 110, 120, 120);
-    volume.s->setBounds (faderArea.getRight() + 40, faderArea.getY() + 70, 120, 120);
-    both.setBounds (faderArea.getRight() + 26, faderArea.getY() + 230, 170, 26);
-
-    // pads
-    const int pw = (padArea.getWidth() - 28) / 10;
-    for (int v = 0; v < (int) pads.size(); ++v)
-        pads[(size_t) v]->setBounds (padArea.getX() + 14 + v * pw, padArea.getY() + 40, pw - 8, 96);
-    accentPad.setBounds (padArea.getX() + 14 + 9 * pw, padArea.getY() + 40, pw - 8, 96);
+        soundKnobs[(size_t) mine[i]]->setBounds (at (kFaderAreaX + 110 + (float) i * 180, kFaderAreaY + 130, 112, 112));
+    modeSwitch.setBounds (at (kModeSwitch.x, kModeSwitch.y, 100, 30));
+    editSwitch.setBounds (at (kEditSwitch.x, kEditSwitch.y, 100, 30));
+    lightButton.setBounds (at (kLightButton.x, kLightButton.y, kLightW, kLightH));
+    ledTempo.setBounds (at (kLedTempo.x, kLedTempo.y, 34, 34));
+    ledRecord.setBounds (at (kLedRecord.x, kLedRecord.y, 34, 34));
+    lcd.setBounds (juce::Rectangle<float> (kLcdX * k, kLcdY * k, kLcdW * k, kLcdH * k).toNearestInt());
+    for (int i = 0; i < 8; ++i)
+    {
+        keys[(size_t) i]->setBounds (at (kRow1[i].x, kRow1[i].y, kRowKeyW, kRowKeyW));
+        keys[(size_t) i + 8]->setBounds (at (kRow2[i].x, kRow2[i].y, kRowKeyW, kRowKeyW));
+    }
+    for (int i = 0; i < 7; ++i) keys[(size_t) 16 + (size_t) i]->setBounds (at (kRightTop[i].x, kRightTop[i].y, kRightTopW, kRightTopW));
+    for (int i = 0; i < 6; ++i)
+    {
+        const float w = i == 5 ? kStartW : kRightBotW;
+        keys[(size_t) 23 + (size_t) i]->setBounds (at (kRightBot[i].x, kRightBot[i].y, w, w));
+    }
     if (about.isVisible()) about.setBounds (getLocalBounds());
 }

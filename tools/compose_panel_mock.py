@@ -1,5 +1,6 @@
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-import math
+import math, sys
+PANEL_ONLY='--panel' in sys.argv   # the plug-in's background: printed labels only, no moving parts, no LCD content
 bg=Image.open('Assets/ui_src/panel_bg.jpg').convert('RGBA')
 P=lambda n: Image.open(f'Assets/ui_src/{n}.png')
 F=lambda s,b=True: ImageFont.truetype('/usr/share/fonts/opentype/inter/Inter-Bold.otf' if b else '/usr/share/fonts/opentype/inter/Inter-Medium.otf', s)
@@ -10,6 +11,7 @@ right_bot=[(1508,817),(1676,824),(1847,824),(2039,822),(2198,816),(2397,824)]
 knobs=[(1272,233),(2365,233)]
 fader_x=[1527,1624,1721,1818,1914,2010,2107]
 def put(img,cx,cy,w):
+    if PANEL_ONLY: return
     im=img.copy(); r=w/im.width; im=im.resize((int(im.width*r),int(im.height*r)),Image.LANCZOS)
     # soft contact shadow
     sh=Image.new('RGBA',im.size,(0,0,0,0)); sh.putalpha(im.getchannel('A').point(lambda a:int(a*0.55)))
@@ -27,7 +29,7 @@ for i,x in enumerate(fader_x):
         yy=150+t*19.5; d.line([(x-38,yy),(x-26,yy)],fill=(190,190,190,170),width=2); d.line([(x+26,yy),(x+38,yy)],fill=(190,190,190,170),width=2)
     put(P('fader'),x,300,66)
 # slide-switch nubs
-for (x,y) in [(975,167),(1012,302)]:
+for (x,y) in ([] if PANEL_ONLY else [(975,167),(1012,302)]):
     d.rounded_rectangle([x-17,y-14,x+17,y+14],radius=3,fill=(226,190,120,255),outline=(120,95,55,255),width=2)
     d.line([(x,y-10),(x,y+10)],fill=(150,120,70,255),width=2)
 # two identical round red LEDs: by MODE (tempo beat) and at the top-left of the tempo section (record / MIDI in)
@@ -39,7 +41,8 @@ def led(x,y,lit):
     d.ellipse([x-6,y-6,x+6,y+6],fill=(255,70,45,255) if lit else (120,18,14,255))
     d.ellipse([x-3,y-4,x,y-1],fill=(255,200,190,200) if lit else (190,90,80,160))
 d.rectangle([1120,93,1168,108],fill=(38,38,40,255))   # cover the slot the background had there
-led(899,109,True); led(1143,101,False)
+if not PANEL_ONLY: led(899,109,True); led(1143,101,False)
+else: led(899,109,False); led(1143,101,False)
 # labels
 cream=(232,224,206,255)
 def text(s,x,y,f,fill=cream,anchor='mm'): d.text((x,y),s,font=f,fill=fill,anchor=anchor)
@@ -61,20 +64,20 @@ def corner(cx,cy,half,num=None):
     x0,y0=cx-half+6,cy-half+4
     d.polygon([(x0,y0),(x0+24,y0),(x0,y0+24)],fill=(25,25,25,255))
     if num: d.text((x0+3,y0+1),num,font=F(11),fill=(235,230,215,255))
-for i,x in enumerate(top_x): corner(x,row1_y-4,48,str(i+1))
-for i,x in enumerate(top_x[:2]): corner(x,row2_y-4,48,str(i+9)[-1])
-corner(right_bot[3][0],right_bot[3][1]-6,55)
+for i,x in ([] if PANEL_ONLY else enumerate(top_x)): corner(x,row1_y-4,48,str(i+1))
+for i,x in ([] if PANEL_ONLY else enumerate(top_x[:2])): corner(x,row2_y-4,48,str(i+9)[-1])
+if not PANEL_ONLY: corner(right_bot[3][0],right_bot[3][1]-6,55)
 # key numbers & instrument legends
-for i,x in enumerate(top_x):
+for i,x in ([] if PANEL_ONLY else enumerate(top_x)):
     text(str(i+1),x,row1_y-4,F(40),fill=(40,40,40,255)); text(str(i+9),x,row2_y-4,F(40),fill=(40,40,40,255))
 legend=['ACCENT','CYM / CLPS','OPEN HH','HIGH TOM']; legend2=['BASS DRUM','SNARE DRUM','CLOSED HH','LOW TOM']
 for k in range(4):
     cx=(top_x[2*k]+top_x[2*k+1])/2
     d.rectangle([cx-120,688,cx+120,704],fill=(214,208,190,255)); text(legend[k],cx,696,F(14),fill=(30,90,60,255))
     d.rectangle([cx-120,712,cx+120,728],fill=(214,208,190,255)); text(legend2[k],cx,720,F(14),fill=(30,90,60,255))
-for (x,y),s in zip(right_top,['','A','B','C','CHAIN\nI','CHAIN\nII','BASIC']):
+for (x,y),s in ([] if PANEL_ONLY else zip(right_top,['','A','B','C','CHAIN\nI','CHAIN\nII','BASIC'])):
     d.multiline_text((x,y-4),s,font=F(30 if len(s)==1 else 17),fill=(40,40,40,255),anchor='mm',align='center')
-for (x,y),s in zip(right_bot,['CHAIN\nWRITE','STEP\nDOWN','STEP\nUP','','','START/\nSTOP']):
+for (x,y),s in ([] if PANEL_ONLY else zip(right_bot,['CHAIN\nWRITE','STEP\nDOWN','STEP\nUP','','','START/\nSTOP'])):
     d.multiline_text((x,y-6),s,font=F(19),fill=(255,255,255,255) if s.startswith('START') else (40,40,40,255),anchor='mm',align='center')
 d.multiline_text((1662,690),'SAVE',font=F(15),fill=cream,anchor='mm'); text('LOAD TAPE',1804,690,F(15)); text('CHECK',1947,690,F(15))
 yel=(240,200,60,255)
@@ -88,12 +91,16 @@ d.text((top_x[6],904),':\u2016',font=DJ(16),fill=yel,anchor='mm')               
 d.text((top_x[7],904),'\u2016 Fine/D.S.',font=SER(16),fill=yel,anchor='mm')                    # end mark
 text('BASIC F.',1497,560,F(15),fill=yel); text('CHAIN F.',1497,690,F(15),fill=yel)
 text('CHAIN VIEW',2183,690,F(17),fill=yel); text('BASIC VIEW',2412,690,F(15),fill=(40,140,80,255))
-for (x,y),t in [(right_bot[3],'D.C.'),(right_bot[4],'D.S.')]: d.text((x,y-6),t,font=SER(28),fill=(40,40,40,255),anchor='mm')
-# LCD contents (demo)
-lcd=(55,64,48,255)
-for j in range(16):
-    x=170+j*38; d.text((x,220),str(j+1),font=F(14,False),fill=lcd,anchor='mm')
-    if j%4==0: d.rectangle([x-9,165,x+9,183],fill=lcd)
-text('A-01',740,160,F(26),fill=lcd); text('BAR 1',740,250,F(18),fill=lcd)
-d.text((790,330),'v0.2.0',font=F(15),fill=(80,80,80,255),anchor='rm')
-bg.convert('RGB').save('/tmp/panel_mock.png'); bg.convert('RGB').resize((1272,496)).save('/tmp/panel_mock_small.png')
+for (x,y),t in ([] if PANEL_ONLY else [(right_bot[3],'D.C.'),(right_bot[4],'D.S.')]): d.text((x,y-6),t,font=SER(28),fill=(40,40,40,255),anchor='mm')
+if not PANEL_ONLY:
+  pass
+if not PANEL_ONLY:
+    # LCD contents (demo)
+    lcd=(55,64,48,255)
+    for j in range(16):
+        x=170+j*38; d.text((x,220),str(j+1),font=F(14,False),fill=lcd,anchor='mm')
+        if j%4==0: d.rectangle([x-9,165,x+9,183],fill=lcd)
+    text('A-01',740,160,F(26),fill=lcd); text('BAR 1',740,250,F(18),fill=lcd)
+    d.text((790,330),'v0.2.0',font=F(15),fill=(80,80,80,255),anchor='rm')
+if PANEL_ONLY: bg.convert('RGB').save('Assets/panel.jpg',quality=92)
+else: bg.convert('RGB').save('/tmp/panel_mock.png')

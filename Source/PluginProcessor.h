@@ -40,8 +40,11 @@ public:
 
     // the panel's test pads: queued and played at the start of the next block
     void padHit (kpr77::Voice v, bool accent);
-    // the voice a pad lit last (for the panel's lamps), and when
+    // hits per voice and MIDI notes received (the panel's LCD and record LED follow them)
     std::array<std::atomic<int>, kpr77::kNumVoices> hitCount {};
+    std::atomic<int> midiCount { 0 };
+    std::atomic<double> beatPhase { 0.0 }, hostBpm { 120.0 };
+    std::atomic<bool> hostPlaying { false };
 
     static const char* knobId (int k);
     static const char* knobName (int k);
@@ -58,6 +61,7 @@ private:
     static constexpr int kPadQueue = 64;
     std::array<std::atomic<int>, kPadQueue> padQueue {};
     std::atomic<int> padWrite { 0 }, padRead { 0 };
+    double freePhase = 0;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
     void pullParams();

@@ -48,10 +48,17 @@ juce_add_plugin(Diode77
     VST3_CATEGORIES Instrument Drum
     COPY_PLUGIN_AFTER_BUILD ${D77_COPY_PLUGINS})
 
+# the panel pictures and fonts
+juce_add_binary_data(Diode77Assets SOURCES
+    Assets/panel.jpg Assets/knob.png Assets/fader.png Assets/key_up.png Assets/key_down.png
+    Assets/start_up.png Assets/start_down.png
+    Assets/fonts/Inter-Bold.otf Assets/fonts/DejaVuSerif-BoldItalic.ttf Assets/fonts/DejaVuSans-Bold.ttf)
+
 # the circuit engine (engine/core, GNU AGPLv3) and the KPR-77 voices
 target_sources(Diode77 PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
+    Source/Lcd.cpp
     Source/dsp/KprEngine.cpp
     engine/core/circuit.cpp
     engine/core/oversampler.cpp)
@@ -65,6 +72,7 @@ target_compile_definitions(Diode77 PUBLIC
 target_link_libraries(Diode77
     PRIVATE
         juce::juce_audio_utils
+        Diode77Assets
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -74,10 +82,10 @@ target_link_libraries(Diode77
 option(D77_BUILD_SNAPSHOT "Build the panel snapshot tool" OFF)
 if(D77_BUILD_SNAPSHOT)
     juce_add_console_app(Diode77Snapshot PRODUCT_NAME "Diode77Snapshot")
-    target_sources(Diode77Snapshot PRIVATE tools/snapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp
+    target_sources(Diode77Snapshot PRIVATE tools/snapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/Lcd.cpp
         Source/dsp/KprEngine.cpp engine/core/circuit.cpp engine/core/oversampler.cpp)
     target_include_directories(Diode77Snapshot PRIVATE engine/core)
     target_compile_definitions(Diode77Snapshot PRIVATE JucePlugin_Name="Diode 77" JucePlugin_VersionString="${PROJECT_VERSION}"
-        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
-    target_link_libraries(Diode77Snapshot PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(Diode77Snapshot PRIVATE juce::juce_audio_utils Diode77Assets juce::juce_recommended_config_flags)
 endif()

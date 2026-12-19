@@ -1,4 +1,4 @@
-// snapshot: renders the Diode 77 panel (faders page and a SOUND page) to PNGs, for the manual and for checks.
+// snapshot: renders the Diode 77 panel (faders page, then EDIT SOUND on the clap with the LCD light on) to PNGs.
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "../Source/PluginProcessor.h"
 #include "../Source/PluginEditor.h"
@@ -9,19 +9,22 @@ int main (int argc, char** argv)
     Diode77Processor proc;
     proc.prepareToPlay (48000, 512);
     std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
+    ed->setSize (2544, 992);
+    auto pump = [] { for (int i = 0; i < 6; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (40); };
     auto save = [&] (const char* name)
     {
-        auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+        pump();
+        auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
         juce::FileOutputStream out (dir.getChildFile (name)); out.setPosition (0); out.truncate();
         juce::PNGImageFormat().writeImageToStream (img, out);
     };
     save ("panel_faders.png");
-    for (auto* c : ed->getChildren())
-        if (auto* b = dynamic_cast<juce::TextButton*> (c))
-            if (b->getButtonText() == "SOUND") { b->setToggleState (true, juce::sendNotificationSync); b->triggerClick(); break; }
-    for (auto* c : ed->getChildren())
-        if (auto* b = dynamic_cast<juce::TextButton*> (c))
-            if (b->getButtonText() == "CLAP") { b->triggerClick(); break; }
+    proc.params.getParameter ("editSound")->setValueNotifyingHost (1.0f);
+    proc.params.getParameter ("light")->setValueNotifyingHost (1.0f);
+    pump();
+    for (auto* c : ed->getChildren())   // key 4 = CLAP
+        if (auto* b = dynamic_cast<PanelKey*> (c))
+            if (b->getName() == "4") { b->triggerClick(); break; }
     save ("panel_sound.png");
     return 0;
 }

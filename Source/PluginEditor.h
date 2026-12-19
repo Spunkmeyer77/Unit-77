@@ -1,23 +1,75 @@
-// Diode 77 - Transistor Labs. Engine preview panel: the faders, the SOUND page (the per-instrument sound
-// parameters for the selected voice, shown in place of the faders), test pads and the About window.
+// Diode 77 - Transistor Labs. The photorealistic panel: knobs, faders, keys and slide switches drawn from photos,
+// the LCD (Lcd.h), the two LEDs, the LIGHT button, EDIT SOUND (the fader area shows the instrument's sound knobs)
+// and the About window behind the logo. Everything scales with the window.
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
+#include "Lcd.h"
 
+#include <array>
 #include <memory>
 #include <vector>
 
-class Diode77Look : public juce::LookAndFeel_V4
+struct PanelImages
+{
+    juce::Image panel, knob, fader, keyUp, keyDown, startUp, startDown;
+    juce::Typeface::Ptr inter, serif, symbols;
+    PanelImages();
+};
+
+class KnobSlider : public juce::Slider
 {
 public:
-    Diode77Look();
-    void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos,
-                           juce::Slider::SliderStyle, juce::Slider&) override;
-    void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float start, float end,
-                           juce::Slider&) override;
-    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool over, bool down) override;
-    void drawButtonText (juce::Graphics&, juce::TextButton&, bool over, bool down) override;
+    explicit KnobSlider (const PanelImages& im) : img (im) { setSliderStyle (RotaryVerticalDrag); setTextBoxStyle (NoTextBox, true, 0, 0); }
+    void paint (juce::Graphics&) override;
+private:
+    const PanelImages& img;
+};
+
+class FaderSlider : public juce::Slider
+{
+public:
+    explicit FaderSlider (const PanelImages& im) : img (im) { setSliderStyle (LinearVertical); setTextBoxStyle (NoTextBox, true, 0, 0); }
+    void paint (juce::Graphics&) override;
+    float travelTop = 0, travelBottom = 0;   // the cap's centre range in this component
+private:
+    const PanelImages& img;
+};
+
+class PanelKey : public juce::Button
+{
+public:
+    PanelKey (const PanelImages& im, const juce::String& label, bool orange, int cornerNumber, bool cornerMark, bool serif)
+        : juce::Button (label), img (im), text (label), isOrange (orange), corner (cornerNumber), mark (cornerMark), useSerif (serif) {}
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+    bool latched = false;   // drawn pressed (an armed ACCENT key)
+private:
+    const PanelImages& img;
+    juce::String text;
+    bool isOrange; int corner; bool mark, useSerif;
+};
+
+class SlideSwitch : public juce::ToggleButton
+{
+public:
+    void paintButton (juce::Graphics&, bool, bool) override;
+};
+
+class LightButton : public juce::ToggleButton
+{
+public:
+    void paintButton (juce::Graphics&, bool, bool down) override;
+};
+
+class Led : public juce::Component
+{
+public:
+    Led() { setInterceptsMouseClicks (false, false); }
+    void setLit (bool on) { if (on != lit) { lit = on; repaint(); } }
+    void paint (juce::Graphics&) override;
+private:
+    bool lit = false;
 };
 
 class AboutOverlay : public juce::Component
@@ -39,32 +91,43 @@ public:
     ~Diode77Editor() override;
 
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
 
 private:
+    using SliderAtt = juce::AudioProcessorValueTreeState::SliderAttachment;
+    using ButtonAtt = juce::AudioProcessorValueTreeState::ButtonAttachment;
+
     Diode77Processor& proc;
-    Diode77Look look;
+    PanelImages img;
 
-    struct Labeled { std::unique_ptr<juce::Slider> s; std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> a; juce::String name; };
-    std::vector<Labeled> faders, knobs;
-    Labeled volume;
-    juce::ToggleButton both { "CLAP + CYMBAL" };
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bothAtt;
-
-    juce::TextButton soundButton { "SOUND" };
-    std::vector<std::unique_ptr<juce::TextButton>> voiceTabs;   // SOUND page: which instrument
-    int soundVoice = 0;
-    std::vector<std::unique_ptr<juce::TextButton>> pads;
-    juce::TextButton accentPad { "ACCENT" };
-    std::vector<int> lastHits;
-    std::vector<float> lamps;
+    KnobSlider tempoKnob { img }, volumeKnob { img };
+    std::unique_ptr<SliderAtt> tempoAtt, volumeAtt;
+    std::array<std::unique_ptr<FaderSlider>, kpr77::kNumFaders> faders;
+    std::array<std::unique_ptr<SliderAtt>, kpr77::kNumFaders> faderAtts;
+    std::vector<std::unique_ptr<KnobSlider>> soundKnobs;            // one per sound parameter
+    std::vector<std::unique_ptr<SliderAtt>> soundAtts;
+    SlideSwitch modeSwitch, editSwitch;
+    std::unique_ptr<ButtonAtt> modeAtt, editAtt, lightAtt;
+    LightButton lightButton;
+    Led ledTempo, ledRecord;
+    Lcd lcd;
+    std::vector<std::unique_ptr<PanelKey>> keys;                    // 16 instrument keys, then the 13 on the right
     AboutOverlay about;
-    juce::Rectangle<int> logoArea, faderArea, padArea;
 
+    int soundPage = 0;            // EDIT SOUND: which instrument's knobs (0..8, 8 = accent / metal)
+    bool accentArmed = false;
+    int lastVoice = -1, lastMidi = 0, midiFlash = 0, touchedKnob = -1, touchTimer = 0;
+    std::array<int, kpr77::kNumVoices> lastHits {};
+    int blink = 0;
+
+    float scale() const { return (float) getWidth() / 2544.0f; }
+    juce::Rectangle<int> at (float cx, float cy, float w, float h) const;
     void showPage();
+    void keyPressed (int index);
     void timerCallback() override;
-    static std::vector<int> knobsOf (int tab);
+    static std::vector<int> knobsOf (int page);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Diode77Editor)
 };
