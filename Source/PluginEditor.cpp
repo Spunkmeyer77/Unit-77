@@ -167,16 +167,22 @@ void LightButton::paintButton (juce::Graphics& g, bool, bool down)
 
 void Led::paint (juce::Graphics& g)
 {
+    // a small rectangular red LED in its dark window, like the KPR-77's (component: 100 x 50 design units)
     const auto b = getLocalBounds().toFloat();
-    const float r = b.getWidth() * 0.5f, cx = b.getCentreX(), cy = b.getCentreY(), rl = r * 0.35f;
+    const float k = b.getWidth() / 100.0f, cx = b.getCentreX(), cy = b.getCentreY();
+    const juce::Rectangle<float> led (cx - 22 * k, cy - 8 * k, 44 * k, 16 * k);
     if (lit)
     {
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0x88ff3a20), cx, cy, juce::Colour (0x00ff3a20), cx + r, cy, true));
-        g.fillEllipse (b);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0x70ff2040), cx, cy, juce::Colour (0x00ff2040), cx + 48 * k, cy, true));
+        g.fillRect (b);
     }
-    g.setColour (juce::Colour (0xff281e1e)); g.fillEllipse (cx - rl * 1.33f, cy - rl * 1.33f, rl * 2.66f, rl * 2.66f);
-    g.setColour (lit ? juce::Colour (0xffff4a2d) : juce::Colour (0xff78120e)); g.fillEllipse (cx - rl, cy - rl, rl * 2, rl * 2);
-    g.setColour (lit ? juce::Colour (0xccffc8be) : juce::Colour (0x99be5a50)); g.fillEllipse (cx - rl * 0.5f, cy - rl * 0.65f, rl * 0.5f, rl * 0.5f);
+    g.setColour (juce::Colour (0xff161618));
+    g.fillRect (led.expanded (4 * k, 3 * k));
+    g.setGradientFill (juce::ColourGradient (lit ? juce::Colour (0xffff5a78) : juce::Colour (0xff6e1018), cx, led.getY(),
+                                             lit ? juce::Colour (0xffe0183c) : juce::Colour (0xff4a0a10), cx, led.getBottom(), false));
+    g.fillRect (led);
+    g.setColour (lit ? juce::Colour (0x66ffffff) : juce::Colour (0x22ffffff));   // the lens's top edge
+    g.fillRect (led.withHeight (2.0f * k).reduced (2 * k, 0));
 }
 
 // ---------------------------------------------------------------- about
@@ -492,8 +498,8 @@ void Diode77Editor::resized()
     modeSwitch.setBounds (at (kModeSwitch.x, kModeSwitch.y, 100, 30));
     editSwitch.setBounds (at (kEditSwitch.x, kEditSwitch.y, 100, 30));
     lightButton.setBounds (at (kLightButton.x, kLightButton.y, kLightW, kLightH));
-    ledTempo.setBounds (at (kLedTempo.x, kLedTempo.y, 34, 34));
-    ledRecord.setBounds (at (kLedRecord.x, kLedRecord.y, 34, 34));
+    ledTempo.setBounds (at (kLedTempo.x, kLedTempo.y, 100, 50));
+    ledRecord.setBounds (at (kLedRecord.x, kLedRecord.y, 100, 50));
     lcd.setBounds (juce::Rectangle<float> (kLcdX * k, kLcdY * k, kLcdW * k, kLcdH * k).toNearestInt());
     for (int i = 0; i < 8; ++i)
     {

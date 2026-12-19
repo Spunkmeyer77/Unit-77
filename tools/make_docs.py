@@ -94,7 +94,8 @@ hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('su
                       'that step plays with that value. A locked knob has an orange ring; double-click it to remove the lock. '
                       'While the pattern runs, turning a knob locks the playing step. FUNC SET + 10 removes all the locks of the knob shown. '
                       'FUNC SET + 9 again leaves LOCK mode.<br/>'
-                      '- Locks are saved with the song.', B)),
+                      '- Locks are saved with the song.<br/>'
+                      '- The two LEDs are now small rectangular LEDs like the original, at the top-left of the MODE box (tempo) and of the TEMPO box (WRITE mode / MIDI in).', B)),
         chapter('Version 0.1.4',
             Paragraph('- Six songs: groups A, B, C x CHAIN I / CHAIN II (shown as A1, A2 ... C2 on the LCD), up to 64 bars each.<br/>'
                       '- Writing a song (WRITE mode): press A / B / C and CHAIN I or II, then for each bar choose the pattern (A / B / C + keys 1-16) and press CHAIN WRITE. '

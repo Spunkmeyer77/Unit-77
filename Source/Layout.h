@@ -28,7 +28,7 @@ constexpr float kFaderTop = 168, kFaderBottom = 328, kFaderCapW = 66;   // cap c
 constexpr P kModeSwitch { 993, 167 }, kEditSwitch { 993, 302 };
 constexpr float kSwitchTravel = 37;   // nub centre from the slot centre, left or right
 
-constexpr P kLedTempo { 899, 109 }, kLedRecord { 1143, 101 };
+constexpr P kLedTempo { 918, 101 }, kLedRecord { 1146, 101 };   // the LED windows (52 x 22)
 
 // LCD glass (inside the silver frame), the LIGHT button, the version print
 constexpr float kLcdX = 137, kLcdY = 130, kLcdW = 661, kLcdH = 147;

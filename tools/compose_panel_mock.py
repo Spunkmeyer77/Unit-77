@@ -32,17 +32,19 @@ for i,x in enumerate(fader_x):
 for (x,y) in ([] if PANEL_ONLY else [(975,167),(1012,302)]):
     d.rounded_rectangle([x-17,y-14,x+17,y+14],radius=3,fill=(226,190,120,255),outline=(120,95,55,255),width=2)
     d.line([(x,y-10),(x,y+10)],fill=(150,120,70,255),width=2)
-# two identical round red LEDs: by MODE (tempo beat) and at the top-left of the tempo section (record / MIDI in)
+# two identical small rectangular red LEDs, like the KPR-77's: at the top-left of the MODE box (tempo beat) and of the
+# tempo box (record / MIDI in). The plug-in draws the LED itself; the panel has the dark window it sits in.
+LEDS=[(918,101),(1146,101)]
 def led(x,y,lit):
     if lit:
-        glow=Image.new('RGBA',bg.size,(0,0,0,0)); g=ImageDraw.Draw(glow); g.ellipse([x-16,y-16,x+16,y+16],fill=(255,40,20,110))
-        bg.alpha_composite(glow.filter(ImageFilter.GaussianBlur(7)))
-    d.ellipse([x-8,y-8,x+8,y+8],fill=(40,30,30,255))
-    d.ellipse([x-6,y-6,x+6,y+6],fill=(255,70,45,255) if lit else (120,18,14,255))
-    d.ellipse([x-3,y-4,x,y-1],fill=(255,200,190,200) if lit else (190,90,80,160))
+        glow=Image.new('RGBA',bg.size,(0,0,0,0)); g=ImageDraw.Draw(glow); g.rectangle([x-30,y-16,x+30,y+16],fill=(255,30,60,110))
+        bg.alpha_composite(glow.filter(ImageFilter.GaussianBlur(8)))
+    d.rectangle([x-26,y-11,x+26,y+11],fill=(22,22,24,255))
+    d.rectangle([x-22,y-8,x+22,y+8],fill=(255,45,70,255) if lit else (95,14,20,255))
 d.rectangle([1120,93,1168,108],fill=(38,38,40,255))   # cover the slot the background had there
-if not PANEL_ONLY: led(899,109,True); led(1143,101,False)
-else: led(899,109,False); led(1143,101,False)
+for (x,y) in LEDS:
+    if PANEL_ONLY: d.rectangle([x-26,y-11,x+26,y+11],fill=(22,22,24,255))
+    else: led(x,y,(x,y)==LEDS[0])
 # labels
 cream=(232,224,206,255)
 def text(s,x,y,f,fill=cream,anchor='mm'): d.text((x,y),s,font=f,fill=fill,anchor=anchor)
