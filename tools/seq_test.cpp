@@ -185,6 +185,33 @@ int main()
         h.pressKey (kpr77::KeyLock); hrun (0.05); h.getDisplay (hd);
         CHECK (! hd.lockMode, "LOCK third press: off");
     }
+    // separate outputs: BD with OWN OUT goes to its own output and leaves the main mix; SD stays in the main mix
+    {
+        Diode77Processor o;
+        o.enableAllBuses();
+        o.prepareToPlay (sr, bs);
+        const int tot = o.getTotalNumOutputChannels();
+        juce::AudioBuffer<float> ob (tot, bs);
+        o.params.getParameter ("outBD")->setValueNotifyingHost (1.0f);
+        auto energy = [&] (int note)
+        {
+            juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (10, note, (juce::uint8) 90), 0);
+            std::vector<double> e ((size_t) tot, 0.0);
+            for (int i = 0; i < 20; ++i)
+            {
+                ob.clear(); o.processBlock (ob, i == 0 ? m : midi);
+                for (int c = 0; c < tot; ++c) for (int j = 0; j < bs; ++j) e[(size_t) c] += ob.getSample (c, j) * ob.getSample (c, j);
+            }
+            return e;
+        };
+        const int bdCh = o.getChannelIndexInProcessBlockBuffer (false, 1, 0), sdCh = o.getChannelIndexInProcessBlockBuffer (false, 2, 0);
+        auto e = energy (36);
+        std::printf ("outputs: %d channels; BD hit: main %.3f, BD out %.3f\n", tot, e[0], e[(size_t) bdCh]);
+        CHECK (tot == 9 && e[0] < 1e-9 && e[(size_t) bdCh] > 0.01, "BD on its own output");
+        e = energy (38);
+        std::printf ("SD hit: main %.3f, SD out %.3f\n", e[0], e[(size_t) sdCh]);
+        CHECK (e[0] > 0.01 && e[(size_t) sdCh] < 1e-9, "SD stays in the main mix");
+    }
     std::printf (fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails;
 }

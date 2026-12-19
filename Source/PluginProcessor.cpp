@@ -47,6 +47,26 @@ int noteToVoice (int n)
 }
 } // namespace
 
+namespace
+{
+const char* const kOutNames[Diode77Processor::kNumOuts] { "BD", "SD", "Low Tom", "High Tom", "Clap", "HH", "Cymbal" };
+const char* const kOutIds[Diode77Processor::kNumOuts] { "outBD", "outSD", "outLT", "outHT", "outCP", "outHH", "outCY" };
+// voice (BD SD LT HT CP CH OH CY) -> output
+constexpr int kVoiceOut[8] { 0, 1, 2, 3, 4, 5, 5, 6 };
+}
+const char* Diode77Processor::outName (int o) { return kOutNames[o]; }
+const char* Diode77Processor::outId (int o)   { return kOutIds[o]; }
+
+// main stereo out + one mono out per drum (the standalone app keeps only the main out)
+juce::AudioProcessor::BusesProperties Diode77Processor::makeBuses()
+{
+    auto buses = BusesProperties().withOutput ("Main", juce::AudioChannelSet::stereo(), true);
+    if (juce::PluginHostType::getPluginLoadedAs() != juce::AudioProcessor::wrapperType_Standalone)
+        for (auto* name : kOutNames)
+            buses = buses.withOutput (name, juce::AudioChannelSet::mono(), true);
+    return buses;
+}
+
 const char* Diode77Processor::knobId (int k)    { return kKnobIds[k]; }
 // default knob positions: the calibrated sound is 0.5, except where the user chose another default
 float Diode77Processor::knobDefault (int k)      { return k == kpr77::SdSnappy ? 0.833f : 0.5f; }
@@ -72,11 +92,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout Diode77Processor::layout()
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "editSound", 1 }, "Edit Sound", false));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "light", 1 }, "LCD Light", false));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "metronome", 1 }, "Metronome", false));
+    for (int o = 0; o < kNumOuts; ++o)
+        l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { kOutIds[o], 1 }, juce::String (kOutNames[o]) + " Own Out", false));
     return l;
 }
 
 Diode77Processor::Diode77Processor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor (makeBuses()),
       params (*this, nullptr, "Diode77", layout())
 {
     for (int k = 0; k < kpr77::kNumKnobs; ++k) knobParams[(size_t) k] = params.getRawParameterValue (kKnobIds[k]);
@@ -85,6 +107,7 @@ Diode77Processor::Diode77Processor()
     bothParam = params.getRawParameterValue ("clapAndCymbal");
     modeParam = params.getRawParameterValue ("modePlay");
     tempoParam = params.getRawParameterValue ("tempo");
+    for (int o = 0; o < kNumOuts; ++o) outParams[(size_t) o] = params.getRawParameterValue (kOutIds[o]);
     seq.makeDisplay (display, false);   // the LCD shows A-01 before any audio runs
     activeLock.fill (-1.0f);
     static_assert (kpr77::kLockKnobs == kpr77::kNumKnobs, "lock knobs");
@@ -93,7 +116,13 @@ Diode77Processor::Diode77Processor()
 bool Diode77Processor::isBusesLayoutSupported (const BusesLayout& l) const
 {
     const auto out = l.getMainOutputChannelSet();
-    return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
+    if (out != juce::AudioChannelSet::stereo() && out != juce::AudioChannelSet::mono()) return false;
+    for (int b = 1; b < l.outputBuses.size(); ++b)   // each drum output: mono, or switched off by the host
+    {
+        const auto& set = l.outputBuses.getReference (b);
+        if (! set.isDisabled() && set != juce::AudioChannelSet::mono()) return false;
+    }
+    return l.inputBuses.isEmpty();
 }
 
 void Diode77Processor::prepareToPlay (double sampleRate, int)
@@ -182,14 +211,40 @@ void Diode77Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     }
     std::stable_sort (events.begin(), events.begin() + nev, [] (const auto& a, const auto& b) { return a.offset < b.offset; });
 
+    // the drum outputs that are switched on (OWN OUT) and that the host has: those drums leave the main mix
+    const int numCh = buffer.getNumChannels();
+    for (int ch = 1; ch < numCh; ++ch) buffer.clear (ch, 0, n);
+    float* outCh[kNumOuts] {};
+    for (int o = 0; o < kNumOuts; ++o)
+        if (outParams[(size_t) o]->load() > 0.5f)
+            if (auto* bus = getBus (false, o + 1))
+                if (bus->isEnabled() && bus->getNumberOfChannels() > 0)
+                {
+                    const int ch = getChannelIndexInProcessBlockBuffer (false, o + 1, 0);
+                    if (ch > 0 && ch < numCh) outCh[o] = buffer.getWritePointer (ch);
+                }
+    for (int v = 0; v < 8; ++v) engine.setSeparate ((kpr77::Voice) v, outCh[kVoiceOut[v]] != nullptr);
+    engine.setSeparate (kpr77::MT, false);
+    float* voiceOut[kpr77::kNumVoices] {};
+    auto renderTo = [&] (int from, int count)
+    {
+        bool any = false;
+        for (int v = 0; v < 8; ++v)
+        {
+            voiceOut[v] = (v != kpr77::OH && outCh[kVoiceOut[v]] != nullptr) ? outCh[kVoiceOut[v]] + from : nullptr;   // OH plays through the CH circuit
+            any = any || voiceOut[v] != nullptr;
+        }
+        engine.render (buffer.getWritePointer (0) + from, any ? voiceOut : nullptr, count);
+    };
     float* left = buffer.getWritePointer (0);
+    juce::ignoreUnused (left);
     int pos = 0;
     for (int e = 0; e < nev; ++e)
     {
         const auto& ev = events[(size_t) e];
         if (ev.knob >= 0) { pendingLock[(size_t) ev.knob] = ev.value; pendingSet[(size_t) ev.knob] = true; continue; }
         const int at = juce::jlimit (0, n, ev.offset);
-        if (at > pos) { engine.render (left + pos, nullptr, at - pos); pos = at; }
+        if (at > pos) { renderTo (pos, at - pos); pos = at; }
         // this hit plays with its step's locks; a hit without them goes back to the knobs
         if (ev.voice < kpr77::MT)
         {
@@ -209,9 +264,10 @@ void Diode77Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         hitCount[(size_t) ev.voice].fetch_add (1);
     }
     pendingSet.fill (false);
-    if (n > pos) engine.render (left + pos, nullptr, n - pos);
-    for (int ch = 1; ch < buffer.getNumChannels(); ++ch)
-        buffer.copyFrom (ch, 0, buffer, 0, 0, n);
+    if (n > pos) renderTo (pos, n - pos);
+    if (auto* mainBus = getBus (false, 0))   // main: the mono mix on both sides
+        if (mainBus->getNumberOfChannels() > 1 && numCh > 1)
+            buffer.copyFrom (1, 0, buffer, 0, 0, n);
     midi.clear();
 }
 

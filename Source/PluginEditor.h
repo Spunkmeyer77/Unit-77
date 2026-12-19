@@ -118,6 +118,9 @@ private:
     SlideSwitch modeSwitch, editSwitch;
     std::unique_ptr<ButtonAtt> modeAtt, editAtt, lightAtt, metroAtt;
     LightButton lightButton, lockButton, metroButton;
+    LightButton ownOutButton;                                       // the sound page's OWN OUT (the drum's separate output)
+    std::unique_ptr<ButtonAtt> ownOutAtt;
+    int ownOutPage = -1;
     Led ledTempo, ledRecord;
     Lcd lcd;
     std::vector<std::unique_ptr<PanelKey>> keys;                    // 16 instrument keys, then the 13 on the right

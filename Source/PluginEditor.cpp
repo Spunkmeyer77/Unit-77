@@ -16,6 +16,8 @@ constexpr int kRow1Voice[8] { -1,    -1,    kpr77::CY, kpr77::CP, kpr77::OH, kpr
 constexpr int kRow2Voice[8] { kpr77::BD, kpr77::BD, kpr77::SD, kpr77::SD, kpr77::CH, kpr77::CH, kpr77::LT, kpr77::LT };
 // EDIT SOUND page for each voice (BD SD LT HT CP CH OH CY MT)
 constexpr int kVoicePage[kpr77::kNumVoices] { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+// the separate output of each sound page (-1 = none: ACCENT / METAL)
+constexpr int kPageOut[9] { 0, 1, 2, 3, 4, 5, 5, 6, -1 };
 const char* const kPageName[9] { "BD", "SD", "LO TOM", "HI TOM", "CLAP", "CL HH", "OP HH", "CYMBAL", "ACC MT" };
 const char* const kKnobShort[kpr77::kNumKnobs] {
     "TUNE", "DECAY", "ATTACK", "TUNE", "DECAY", "SNAPPY", "SN DCY", "TUNE", "DECAY", "BEND", "TUNE", "DECAY", "BEND",
@@ -305,6 +307,7 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
     editAtt = std::make_unique<ButtonAtt> (prm, "editSound", editSwitch);
     lightAtt = std::make_unique<ButtonAtt> (prm, "light", lightButton);
     addAndMakeVisible (lockButton); addAndMakeVisible (metroButton);
+    addChildComponent (ownOutButton);
     metroAtt = std::make_unique<ButtonAtt> (prm, "metronome", metroButton);
     lockButton.setClickingTogglesState (false);   // lit from the sequencer's LOCK mode
     lockButton.onClick = [this]
@@ -395,6 +398,15 @@ void Diode77Editor::applyAnim()
     const float faderAlpha = juce::jlimit (0.0f, 1.0f, 1.0f - anim * 3.5f);   // the faders fade out as the plate starts to drop
     for (auto& f : faders) { f->setVisible (faderAlpha > 0.0f); f->setAlpha (faderAlpha); }
     const auto mine = knobsOf (soundPage);
+    {   // OWN OUT follows the page (its attachment moves to the page's output)
+        const int o = kPageOut[soundPage];
+        if (o != ownOutPage)
+        {
+            ownOutAtt.reset();
+            ownOutPage = o;
+            if (o >= 0) ownOutAtt = std::make_unique<ButtonAtt> (proc.params, Diode77Processor::outId (o), ownOutButton);
+        }
+    }
     const float knobAlpha = juce::jlimit (0.0f, 1.0f, (e - 0.35f) / 0.65f) * (0.25f + 0.75f * pageFade);
     for (int k = 0; k < kpr77::kNumKnobs; ++k)
     {
@@ -406,6 +418,9 @@ void Diode77Editor::applyAnim()
             if (show) { kn->setAlpha (knobAlpha); kn->setTransform (juce::AffineTransform::translation (0.0f, drop)); }
         }
     }
+    const bool outShown = anim > 0.0f && kPageOut[soundPage] >= 0;
+    ownOutButton.setVisible (outShown);
+    if (outShown) { ownOutButton.setAlpha (knobAlpha); ownOutButton.setTransform (juce::AffineTransform::translation (0.0f, drop)); }
 }
 
 void Diode77Editor::keyPressed (int i)
@@ -542,6 +557,13 @@ void Diode77Editor::paint (juce::Graphics& g)
         g.setColour (kGold);
         g.setFont (juce::FontOptions (img.inter).withHeight (24 * k));
         g.drawText (juce::String (lockShown ? "PARAMETER LOCK  -  " : "EDIT SOUND  -  ") + kPageName[soundPage], area.withHeight (44 * k).reduced (18 * k, 0), juce::Justification::centredLeft);
+        if (kPageOut[soundPage] >= 0)   // OWN OUT: this drum on its own output in the host, out of the main mix
+        {
+            g.setColour (kCream.withAlpha (0.25f + 0.75f * pageFade));
+            g.setFont (juce::FontOptions (img.inter).withHeight (15 * k));
+            g.drawText ("OWN OUT",
+                        juce::Rectangle<float> (area.getRight() - 360 * k, area.getY() + 12 * k, 270 * k, 28 * k), juce::Justification::centredRight);
+        }
         g.setColour (kCream.withAlpha (0.25f + 0.75f * pageFade));
         g.setFont (juce::FontOptions (img.inter).withHeight (16 * k));
         for (int kn : knobsOf (soundPage))
@@ -583,6 +605,7 @@ void Diode77Editor::resized()
         soundKnobs[(size_t) mine[i]]->setBounds (at (kFaderAreaX + 110 + (float) i * 180, kFaderAreaY + 130, 112, 112));
         lockKnobs[(size_t) mine[i]]->setBounds (soundKnobs[(size_t) mine[i]]->getBounds());
     }
+    ownOutButton.setBounds (at (kFaderAreaX + kFaderAreaW - 52, kFaderAreaY + 26, 50, 28));
     modeSwitch.setBounds (at (kModeSwitch.x, kModeSwitch.y, 100, 30));
     editSwitch.setBounds (at (kEditSwitch.x, kEditSwitch.y, 100, 30));
     lightButton.setBounds (at (kLightButton.x, kLightButton.y, kLightW, kLightH));

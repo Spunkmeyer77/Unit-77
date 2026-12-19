@@ -54,6 +54,10 @@ public:
     static const char* knobName (int k);
     static const char* faderId (int f);
     static const char* faderName (int f);
+    // the separate outputs: one mono output per drum (CH and OH share HH), each switched on with its OWN OUT
+    static constexpr int kNumOuts = 7;
+    static const char* outName (int o);
+    static const char* outId (int o);
 
 private:
     kpr77::Engine engine;
@@ -78,6 +82,8 @@ private:
     kpr77::Params current;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
+    static BusesProperties makeBuses();
+    std::array<std::atomic<float>*, kNumOuts> outParams {};
     void pullParams();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Diode77Processor)

@@ -84,6 +84,11 @@ doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, 
 if MAKE_MANUAL: doc.build(story, onFirstPage=page, onLaterPages=page)
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
+        chapter('Version 0.1.8',
+            Paragraph('- Separate outputs: besides the main stereo output, the AU / VST3 plug-in has seven mono outputs - BD, SD, Low Tom, High Tom, Clap, HH (closed and open) and Cymbal.<br/>'
+                      '- Each sound page (EDIT SOUND) has an OWN OUT button at the top right: when it is on (red lamp), that drum plays only on its own output and leaves the main mix. '
+                      'The ACCENT / METAL page has none. The standalone app has the main output only.<br/>'
+                      '- In Ableton Live: make an audio track, set its "Audio From" to the Diode 77 track, then choose the output (for example "BD") in the box below.', B)),
         chapter('Version 0.1.7',
             Paragraph('- LOCK mode: the knobs no longer turn when you move between steps or while the pattern plays. Each knob stays at its normal setting; '
                       'a lock shows as an orange arc from the normal setting to the locked value, with a pointer. Turning a knob moves the pointer, not the knob.<br/>'
