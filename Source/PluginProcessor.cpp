@@ -1,6 +1,7 @@
 // Diode 77 - Transistor Labs. See PluginProcessor.h.
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include <algorithm>
 
 namespace
 {
@@ -81,6 +82,9 @@ Diode77Processor::Diode77Processor()
     for (int f = 0; f < kpr77::kNumFaders; ++f) faderParams[(size_t) f] = params.getRawParameterValue (kFaderIds[f]);
     volumeParam = params.getRawParameterValue ("volume");
     bothParam = params.getRawParameterValue ("clapAndCymbal");
+    modeParam = params.getRawParameterValue ("modePlay");
+    tempoParam = params.getRawParameterValue ("tempo");
+    seq.makeDisplay (display, false);   // the LCD shows A-01 before any audio runs
 }
 
 bool Diode77Processor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -92,6 +96,7 @@ bool Diode77Processor::isBusesLayoutSupported (const BusesLayout& l) const
 void Diode77Processor::prepareToPlay (double sampleRate, int)
 {
     engine.prepare (sampleRate);
+    seq.setSampleRate (sampleRate);
     pullParams();
 }
 
@@ -105,12 +110,12 @@ void Diode77Processor::pullParams()
     engine.setParams (p);
 }
 
-void Diode77Processor::padHit (kpr77::Voice v, bool accent)
+void Diode77Processor::pressKey (int key)
 {
     const int w = padWrite.load (std::memory_order_relaxed);
     const int next = (w + 1) % kPadQueue;
     if (next == padRead.load (std::memory_order_acquire)) return;   // full
-    padQueue[(size_t) w].store ((int) v | (accent ? 0x100 : 0), std::memory_order_relaxed);
+    padQueue[(size_t) w].store (key, std::memory_order_relaxed);
     padWrite.store (next, std::memory_order_release);
 }
 
@@ -119,44 +124,66 @@ void Diode77Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     juce::ScopedNoDenormals noDenormals;
     pullParams();
     const int n = buffer.getNumSamples();
+    const double sr = getSampleRate();
+    const bool write = modeParam->load() < 0.5f;
 
-    // the beat, for the tempo LED: the host's when it plays, else the TEMPO knob's
-    double bpm = params.getRawParameterValue ("tempo")->load();
+    // the host's position and tempo, or the TEMPO knob's when the host is stopped
+    double bpm = tempoParam->load();
     bool hostRuns = false; double ppq = 0;
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
         {
-            if (auto b = pos->getBpm()) bpm = *b;
             hostRuns = pos->getIsPlaying();
+            if (hostRuns) if (auto b = pos->getBpm()) bpm = *b;
             if (auto q = pos->getPpqPosition()) ppq = *q;
         }
+    const double bps = bpm / 60.0 / sr;
     if (hostRuns) beatPhase.store (ppq - std::floor (ppq));
-    else { freePhase += n / getSampleRate() * bpm / 60.0; freePhase -= std::floor (freePhase); beatPhase.store (freePhase); }
+    else { freePhase += n * bps; freePhase -= std::floor (freePhase); beatPhase.store (freePhase); }
     hostBpm.store (bpm);
     hostPlaying.store (hostRuns);
 
-    // panel pads first, then the MIDI notes at their sample positions
-    for (int r = padRead.load (std::memory_order_relaxed); r != padWrite.load (std::memory_order_acquire); r = (r + 1) % kPadQueue)
+    int nev = 0;
     {
-        const int e = padQueue[(size_t) r].load (std::memory_order_relaxed);
-        engine.trigger ((kpr77::Voice) (e & 0xff), (e & 0x100) != 0);
-        hitCount[(size_t) (e & 0xff)].fetch_add (1);
-        padRead.store ((r + 1) % kPadQueue, std::memory_order_release);
+        const juce::SpinLock::ScopedLockType lock (seqLock);
+        // panel keys first, then the sequencer's steps in this block
+        for (int r = padRead.load (std::memory_order_relaxed); r != padWrite.load (std::memory_order_acquire); r = (r + 1) % kPadQueue)
+        {
+            seq.key (padQueue[(size_t) r].load (std::memory_order_relaxed), write, events, nev);
+            padRead.store ((r + 1) % kPadQueue, std::memory_order_release);
+        }
+        seq.process (ppq, bps, n, hostRuns, write, events, nev);
+        if (seq.clapAndCymbalToggled)
+        {
+            seq.clapAndCymbalToggled = false;
+            const bool both = bothParam->load() < 0.5f;
+            if (auto* prm = params.getParameter ("clapAndCymbal")) prm->setValueNotifyingHost (both ? 1.0f : 0.0f);
+            seq.message ("CY+CP", both ? "BOTH" : "SHARED");
+            pullParams();
+        }
+        const juce::SpinLock::ScopedTryLockType dl (displayLock);
+        if (dl.isLocked()) seq.makeDisplay (display, write);
     }
-
-    float* left = buffer.getWritePointer (0);
-    int pos = 0;
+    // MIDI notes join the list at their sample positions
     for (const auto m : midi)
     {
         const auto msg = m.getMessage();
         if (! msg.isNoteOn()) continue;
         midiCount.fetch_add (1);
         const int v = noteToVoice (msg.getNoteNumber());
-        if (v < 0) continue;
-        const int at = juce::jlimit (0, n, m.samplePosition);
+        if (v < 0 || nev >= kpr77::Sequencer::kMaxEvents) continue;
+        events[(size_t) nev++] = { juce::jlimit (0, n, m.samplePosition), v, msg.getVelocity() >= 100 };
+    }
+    std::stable_sort (events.begin(), events.begin() + nev, [] (const auto& a, const auto& b) { return a.offset < b.offset; });
+
+    float* left = buffer.getWritePointer (0);
+    int pos = 0;
+    for (int e = 0; e < nev; ++e)
+    {
+        const int at = juce::jlimit (0, n, events[(size_t) e].offset);
         if (at > pos) { engine.render (left + pos, nullptr, at - pos); pos = at; }
-        engine.trigger ((kpr77::Voice) v, msg.getVelocity() >= 100);
-        hitCount[(size_t) v].fetch_add (1);
+        engine.trigger ((kpr77::Voice) events[(size_t) e].voice, events[(size_t) e].accent);
+        hitCount[(size_t) events[(size_t) e].voice].fetch_add (1);
     }
     if (n > pos) engine.render (left + pos, nullptr, n - pos);
     for (int ch = 1; ch < buffer.getNumChannels(); ++ch)
@@ -168,14 +195,28 @@ juce::AudioProcessorEditor* Diode77Processor::createEditor() { return new Diode7
 
 void Diode77Processor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (auto xml = params.copyState().createXml()) copyXmlToBinary (*xml, destData);
+    auto state = params.copyState();
+    juce::MemoryBlock pat;
+    { const juce::SpinLock::ScopedLockType lock (seqLock); pat = seq.save(); }
+    state.setProperty ("patterns", pat.toBase64Encoding(), nullptr);
+    if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
 void Diode77Processor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName (params.state.getType()))
-            params.replaceState (juce::ValueTree::fromXml (*xml));
+        {
+            auto state = juce::ValueTree::fromXml (*xml);
+            juce::MemoryBlock pat;
+            if (pat.fromBase64Encoding (state.getProperty ("patterns").toString()))
+            {
+                const juce::SpinLock::ScopedLockType lock (seqLock);
+                seq.load (pat.getData(), pat.getSize());
+            }
+            state.removeProperty ("patterns", nullptr);
+            params.replaceState (state);
+        }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new Diode77Processor(); }

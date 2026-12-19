@@ -15,7 +15,6 @@ constexpr int kRow2Voice[8] { kpr77::BD, kpr77::BD, kpr77::SD, kpr77::SD, kpr77:
 // EDIT SOUND page for each voice (BD SD LT HT CP CH OH CY MT)
 constexpr int kVoicePage[kpr77::kNumVoices] { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
 const char* const kPageName[9] { "BD", "SD", "LO TOM", "HI TOM", "CLAP", "CL HH", "OP HH", "CYMBAL", "ACC MT" };
-const char* const kVoiceName[kpr77::kNumVoices] { "BD", "SD", "LO TOM", "HI TOM", "CLAP", "CL HH", "OP HH", "CYMBAL", "METRO" };
 const char* const kKnobShort[kpr77::kNumKnobs] {
     "TUNE", "DECAY", "ATTACK", "TUNE", "DECAY", "SNAPPY", "SN DCY", "TUNE", "DECAY", "BEND", "TUNE", "DECAY", "BEND",
     "TONE", "DECAY", "REVERB", "RV DCY", "DECAY", "TONE", "DECAY", "TONE", "HIT DC", "RING D", "TONE", "ACCENT", "METAL" };
@@ -278,46 +277,41 @@ void Diode77Editor::showPage()
 
 void Diode77Editor::keyPressed (int i)
 {
-    if (i < 16)
+    proc.pressKey (i);   // the sequencer decides what the key does (plays, writes, selects...)
+    // EDIT SOUND follows the instrument keys; the ACCENT keys show the accent / metal page
+    if (i < 16 && editSwitch.getToggleState())
     {
         const int v = i < 8 ? kRow1Voice[i] : kRow2Voice[i - 8];
-        if (v < 0)   // keys 1 and 2: ACCENT - arms an accent on the next hits (the KPR-77 holds it down)
-        {
-            accentArmed = ! accentArmed;
-            keys[0]->latched = keys[1]->latched = accentArmed;
-            keys[0]->repaint(); keys[1]->repaint();
-            if (editSwitch.getToggleState()) { soundPage = 8; showPage(); }
-            return;
-        }
-        proc.padHit ((kpr77::Voice) v, accentArmed);
-        if (editSwitch.getToggleState()) { soundPage = kVoicePage[v]; showPage(); }
+        soundPage = v < 0 ? 8 : kVoicePage[v];
+        showPage();
     }
-    // the sequencer keys come with the sequencer
 }
 
 void Diode77Editor::timerCallback()
 {
-    // LEDs: tempo (beat flash), record / MIDI in
+    kpr77::SeqDisplay d;
+    proc.getDisplay (d);
+
+    // LEDs: tempo (beat flash), record (WRITE mode or MIDI in)
     const double ph = proc.beatPhase.load();
     ledTempo.setLit (ph < 0.18);
     const int mc = proc.midiCount.load();
     if (mc != lastMidi) { lastMidi = mc; midiFlash = 4; }
-    ledRecord.setLit (midiFlash-- > 0 || ! modeSwitch.getToggleState());
+    ledRecord.setLit (midiFlash-- > 0 || d.write);
 
-    for (int v = 0; v < kpr77::kNumVoices; ++v)
-    {
-        const int c = proc.hitCount[(size_t) v].load();
-        if (c != lastHits[(size_t) v]) { lastHits[(size_t) v] = c; lastVoice = v; }
-    }
+    // keys held down by the sequencer's state
+    auto latch = [this] (int k, bool on) { if (keys[(size_t) k]->latched != on) { keys[(size_t) k]->latched = on; keys[(size_t) k]->repaint(); } };
+    latch (0, d.accentArmed); latch (1, d.accentArmed);
+    latch (kpr77::KeyFunc, d.funcArmed);
+    latch (kpr77::KeyChainWrite, d.eraseArmed);
+    latch (kpr77::KeyStart, d.running);
 
-    // the LCD
     blink = (blink + 1) % 16;
     LcdState s = lcd.getState();
     s.light = lightButton.getToggleState();
     s.blinkOn = blink < 10;
-    s.length = 16; s.hits = 0x1111u;   // until the sequencer: a four-on-the-floor grid
-    s.playStep = proc.hostPlaying.load() ? (int) std::fmod (proc.beatPhase.load() * 4.0, 16.0) : -1;
-    s.annunciators = (modeSwitch.getToggleState() ? 0 : LcdState::Write) | (accentArmed ? LcdState::Accent : 0);
+    s.length = d.length; s.hits = d.hits; s.cursor = d.cursor; s.playStep = d.playStep;
+    s.annunciators = (d.write ? LcdState::Write : 0) | (d.chain ? LcdState::Chain : 0) | (d.accentArmed ? LcdState::Accent : 0);
     if (touchTimer > 0 && touchedKnob >= 0)
     {
         --touchTimer;
@@ -326,11 +320,7 @@ void Diode77Editor::timerCallback()
         s.line1 = kKnobShort[touchedKnob];
         s.line2 = (pct > 0 ? "+" : "") + juce::String (pct);
     }
-    else
-    {
-        s.line1 = editSwitch.getToggleState() ? juce::String ("SOUND") : juce::String ("A-01");
-        s.line2 = editSwitch.getToggleState() ? juce::String (kPageName[soundPage]) : (lastVoice >= 0 ? juce::String (kVoiceName[lastVoice]) : juce::String());
-    }
+    else { s.line1 = d.line1; s.line2 = d.line2; }
     lcd.setState (s);
 }
 

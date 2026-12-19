@@ -117,7 +117,6 @@ private:
     AboutOverlay about;
 
     int soundPage = 0;            // EDIT SOUND: which instrument's knobs (0..8, 8 = accent / metal)
-    bool accentArmed = false;
     int lastVoice = -1, lastMidi = 0, midiFlash = 0, touchedKnob = -1, touchTimer = 0;
     std::array<int, kpr77::kNumVoices> lastHits {};
     int blink = 0;

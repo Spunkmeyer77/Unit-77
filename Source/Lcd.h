@@ -42,5 +42,4 @@ public:
 
 private:
     LcdState state;
-    juce::Font scaleFont, annFont;
 };

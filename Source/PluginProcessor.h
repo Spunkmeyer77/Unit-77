@@ -3,6 +3,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "dsp/KprEngine.h"
+#include "Sequencer.h"
 
 #include <array>
 #include <atomic>
@@ -38,8 +39,10 @@ public:
 
     juce::AudioProcessorValueTreeState params;
 
-    // the panel's test pads: queued and played at the start of the next block
-    void padHit (kpr77::Voice v, bool accent);
+    // the panel's keys (kpr77::Key), handled by the sequencer at the start of the next block
+    void pressKey (int key);
+    // what the LCD and keys show
+    void getDisplay (kpr77::SeqDisplay& d) { const juce::SpinLock::ScopedLockType l (displayLock); d = display; }
     // hits per voice and MIDI notes received (the panel's LCD and record LED follow them)
     std::array<std::atomic<int>, kpr77::kNumVoices> hitCount {};
     std::atomic<int> midiCount { 0 };
@@ -63,6 +66,12 @@ private:
     std::array<std::atomic<int>, kPadQueue> padQueue {};
     std::atomic<int> padWrite { 0 }, padRead { 0 };
     double freePhase = 0;
+    kpr77::Sequencer seq;
+    juce::SpinLock seqLock, displayLock;
+    kpr77::SeqDisplay display;
+    std::array<kpr77::Sequencer::Event, kpr77::Sequencer::kMaxEvents> events {};
+    std::atomic<float>* modeParam = nullptr;
+    std::atomic<float>* tempoParam = nullptr;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
     void pullParams();

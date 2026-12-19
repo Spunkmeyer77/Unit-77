@@ -85,7 +85,18 @@ if MAKE_MANUAL: doc.build(story, onFirstPage=page, onLaterPages=page)
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
         chapter('Version 0.1.3',
-            Paragraph('- Snare drum: SNAPPY now starts higher by default (more snare wires); double-click the knob to return to it. The orange dot above each sound knob marks its default.', B)),
+            Paragraph('- The sequencer: 48 patterns (groups A, B, C, keys 1-16), up to 32 steps each, shown on the LCD.<br/>'
+                      '- PLAY mode: keys 1-16 and A / B / C choose the pattern; while running, the new pattern starts when the current one ends.<br/>'
+                      '- WRITE mode: the instrument keys write. Stopped: step writing at the LCD cursor (STEP UP / STEP DOWN move it, a key turns the hit on or off). '
+                      'Running: tap the keys in time (real-time writing to the nearest step), with the metronome on each beat.<br/>'
+                      '- ACCENT keys (1 / 2) arm the accent for the hits you write.<br/>'
+                      '- CHAIN WRITE + instrument key erases that instrument; CHAIN WRITE + STEP DOWN (ALL INST) erases the pattern.<br/>'
+                      '- FUNC SET + 1-8: pattern length 4-32 steps; FUNC SET + 11-14: steps per beat 4, 6, 8, 12; FUNC SET + 15: clap and cymbal together or shared; FUNC SET + 16: tom flam.<br/>'
+                      '- CHAIN I / CHAIN II: chains of up to 64 patterns. In WRITE mode, choose a pattern and press CHAIN WRITE to add it; STEP DOWN removes the last one. BASIC returns to single patterns.<br/>'
+                      '- START/STOP runs the sequencer at the TEMPO knob; when the host plays, the sequencer follows its tempo and position.<br/>'
+                      '- Patterns and chains are saved with the song.<br/>'
+                      '- Snare drum: SNAPPY now starts higher by default (more snare wires); double-click the knob to return to it. The orange dot above each sound knob marks its default.<br/>'
+                      '- Not yet: D.C. / D.S. repeats, CMBN, tape functions.', B)),
         chapter('Version 0.1.2',
             Paragraph('- New photorealistic panel: knobs, faders, keys and switches like the original hardware, with Transistor Labs branding. The window can be resized.<br/>'
                       '- Live LCD: step bars with printed step scales, a segment readout for the pattern, instrument and parameter values, and WRITE / LOCK / CHAIN / CMBN / ACC indicators.<br/>'

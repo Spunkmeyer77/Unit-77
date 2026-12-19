@@ -17,7 +17,7 @@ const std::map<juce::juce_wchar, const char*>& font14()
         { 'M', "bcefhj" }, { 'N', "bcefhm" }, { 'O', "abcdef" }, { 'P', "abefgG" }, { 'Q', "abcdefm" }, { 'R', "abefgGm" },
         { 'S', "acdfgG" }, { 'T', "ail" }, { 'U', "bcdef" }, { 'V', "efkj" }, { 'W', "bcefkm" }, { 'X', "hjkm" },
         { 'Y', "hjl" }, { 'Z', "adjk" }, { '-', "gG" }, { '+', "gGil" }, { '/', "jk" }, { '.', "p" }, { '=', "gGd" },
-        { '*', "ghijklmG" }, { '_', "d" }, { ':', "il" }, { ' ', "" } };
+        { '*', "ghijklmG" }, { '_', "d" }, { ':', "il" }, { '>', "hk" }, { '<', "jm" }, { ' ', "" } };
     return f;
 }
 
