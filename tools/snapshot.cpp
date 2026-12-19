@@ -47,12 +47,13 @@ int main (int argc, char** argv)
         if (st % 4 == 0) { proc.pressKey (kpr77::KeySetLock + (0 << 8) + vals[st / 4]); block(); }
         proc.pressKey (kpr77::KeyStepUp); block();
     }
-    for (int st = 0; st < 12; ++st) { proc.pressKey (kpr77::KeyStepUp); block(); }   // cursor on step 13 (locked)
+    for (int st = 0; st < 12; ++st) { proc.pressKey (kpr77::KeyStepUp); block(); }
     pump();
     for (auto* c : ed->getChildren())   // key 9 = BD page
         if (auto* b = dynamic_cast<PanelKey*> (c))
             if (b->getName() == "9") { b->triggerClick(); break; }
     pump(); block(); pump(); block();
+    proc.pressKey (kpr77::KeySetLock + (0 << 8) + 225); block(); pump(); block();   // and a lock on the cursor step
     save ("panel_lock.png");
     return 0;
 }

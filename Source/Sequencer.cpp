@@ -59,7 +59,7 @@ void Sequencer::key (int k, bool write, std::array<Event, kMaxEvents>& ev, int& 
         lockKnob = knob;
         if (! (lockMode && write) || inSong()) return;
         Pattern& p = patterns[(size_t) selected()];
-        const int st = running ? (playing == selected() ? playStep : -1) : cursor;
+        const int st = cursor;   // the cursor step, running or not
         if (st >= 0 && st < p.length) p.locks[(size_t) st][(size_t) knob] = (uint8_t) val;
         return;
     }
@@ -249,11 +249,11 @@ void Sequencer::key (int k, bool write, std::array<Event, kMaxEvents>& ev, int& 
                 c.closed = false;
                 songName (a, songSel); std::snprintf (a + std::strlen (a), 8, " %02d", (int) c.count); message (a, "DELETE");
             }
-            else if (! running) { const int L = patterns[(size_t) selected()].length; cursor = (cursor + L - 1) % L; }
+            else if (! running || lockMode) { const int L = patterns[(size_t) selected()].length; cursor = (cursor + L - 1) % L; }
             break;
         case KeyStepUp:
             if (barSelArmed) { barDigits = juce::jmin (99, barDigits + 1); barText (b, barDigits - 1); message ("SELECT", b); break; }
-            if (write && ! running && ! inSong()) cursor = (cursor + 1) % patterns[(size_t) selected()].length;
+            if (write && (! running || lockMode) && ! inSong()) cursor = (cursor + 1) % patterns[(size_t) selected()].length;
             break;
         case KeyDC:
             if (barSelArmed)   // second press: take the bar
@@ -421,7 +421,7 @@ void Sequencer::makeDisplay (SeqDisplay& d, bool write)
     if (viewVoice < 0 || ! write) for (auto x : p.inst) h |= x;
     else h = p.inst[(size_t) viewVoice];
     d.hits = h; d.accent = p.accent;
-    d.cursor = write && ! running && ! song ? cursor : -1;
+    d.cursor = write && (! running || lockMode) && ! song ? cursor : -1;
     d.playStep = running && ! songDone && shown == playing ? playStep : -1;
     d.write = write; d.chain = song; d.cmbn = cmbnFirst >= 0 && ! song;
     d.accentArmed = accentArmed; d.funcArmed = funcArmed; d.eraseArmed = eraseArmed;
@@ -429,7 +429,7 @@ void Sequencer::makeDisplay (SeqDisplay& d, bool write)
     d.running = running; d.basicView = viewVoice < 0 || ! write; d.keyVoice = keyVoice;
     d.lockMode = lockMode && write && ! song;
     d.lockKnob = lockKnob;
-    d.lockStep = running ? (shown == playing ? playStep : -1) : cursor;
+    d.lockStep = cursor;   // the knobs show the cursor step's locks, also while running (no jumping with the playing step)
     for (int i = 0; i < kMaxSteps; ++i)
     {
         const uint8_t v = p.locks[(size_t) i][(size_t) lockKnob];
@@ -437,7 +437,7 @@ void Sequencer::makeDisplay (SeqDisplay& d, bool write)
     }
     if (d.lockStep >= 0 && d.lockStep < kMaxSteps) d.stepLocks = p.locks[(size_t) d.lockStep];
     else d.stepLocks.fill (kNoLock);
-    if (d.lockMode && running) d.cursor = d.playStep;
+    if (d.lockMode) d.cursor = cursor;
 
     if (msgSamples > 0) { put (d.line1, msg1); put (d.line2, msg2); return; }
     char s[16];

@@ -25,7 +25,9 @@ public:
     void paint (juce::Graphics&) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override { if (onDoubleClick) onDoubleClick(); else juce::Slider::mouseDoubleClick (e); }
     std::function<void()> onDoubleClick;   // LOCK mode: removes the step's lock
-    bool locked = false;                   // LOCK mode: this step has a lock on the knob (orange ring)
+    bool locked = false;                   // LOCK mode: this step has a lock on the knob
+    float fixedValue = -1.0f;              // LOCK mode: the knob is drawn here (its normal setting) and never turns;
+                                           // the lock value (getValue) is shown by an orange arc and pointer
 private:
     const PanelImages& img;
 };

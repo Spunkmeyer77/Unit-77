@@ -77,7 +77,8 @@ void KnobSlider::paint (juce::Graphics& g)
     const auto b = getLocalBounds().toFloat();
     const float d = juce::jmin (b.getWidth(), b.getHeight());
     const auto c = b.getCentre();
-    const float angle = juce::jmap ((float) valueToProportionOfLength (getValue()), -2.35f, 2.35f);
+    const bool lockStyle = fixedValue >= 0.0f;
+    const float angle = juce::jmap (lockStyle ? fixedValue : (float) valueToProportionOfLength (getValue()), -2.35f, 2.35f);
     // contact shadow
     g.setColour (juce::Colours::black.withAlpha (0.45f));
     g.fillEllipse (c.x - d * 0.47f + d * 0.03f, c.y - d * 0.47f + d * 0.05f, d * 0.94f, d * 0.94f);
@@ -85,10 +86,19 @@ void KnobSlider::paint (juce::Graphics& g)
     g.setOpacity (1.0f);
     g.drawImageTransformed (img.knob, juce::AffineTransform::translation (-img.knob.getWidth() * 0.5f, -img.knob.getHeight() * 0.5f)
                                           .rotated (angle).scaled (s).translated (c.x, c.y), false);
-    if (locked)   // LOCK mode: this step has a lock on the knob
+    if (lockStyle && (locked || isMouseButtonDown()))   // the lock: an arc from the normal setting to the locked value, and a pointer
     {
+        const float lockAngle = juce::jmap ((float) valueToProportionOfLength (getValue()), -2.35f, 2.35f);
+        const float r = d * 0.5f - juce::jmax (2.0f, d * 0.03f), w = juce::jmax (2.5f, d * 0.045f);
+        juce::Path arc;
+        arc.addCentredArc (c.x, c.y, r, r, 0.0f, juce::jmin (angle, lockAngle), juce::jmax (angle, lockAngle) + 0.001f, true);
+        g.setColour (kOrange.withAlpha (0.85f));
+        g.strokePath (arc, juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        const juce::Point<float> tip (c.x + std::sin (lockAngle) * r, c.y - std::cos (lockAngle) * r);
         g.setColour (kOrange);
-        g.drawEllipse (c.x - d * 0.5f + 2.0f, c.y - d * 0.5f + 2.0f, d - 4.0f, d - 4.0f, juce::jmax (2.0f, d * 0.035f));
+        g.fillEllipse (juce::Rectangle<float> (w * 2.4f, w * 2.4f).withCentre (tip));
+        g.setColour (juce::Colour (0xff2a1608));
+        g.fillEllipse (juce::Rectangle<float> (w * 0.9f, w * 0.9f).withCentre (tip));
     }
 }
 
@@ -452,9 +462,16 @@ void Diode77Editor::timerCallback()
             auto& kn = *lockKnobs[(size_t) k];
             const uint8_t lv = d.lockStep >= 0 ? d.stepLocks[(size_t) k] : kpr77::kNoLock;
             const bool isLocked = lv != kpr77::kNoLock;
+            const float normal = (float) soundKnobs[(size_t) k]->getValue();
+            bool dirty = false;
+            if (kn.fixedValue != normal) { kn.fixedValue = normal; dirty = true; }   // the knob itself stays at its normal setting
             if (! kn.isMouseButtonDown())
-                kn.setValue (isLocked ? lv / 254.0 : soundKnobs[(size_t) k]->getValue(), juce::dontSendNotification);
-            if (kn.locked != isLocked) { kn.locked = isLocked; kn.repaint(); }
+            {
+                const double v = isLocked ? lv / 254.0 : normal;   // a drag starts from the lock, or from the normal setting
+                if (std::abs (kn.getValue() - v) > 1e-6) { kn.setValue (v, juce::dontSendNotification); dirty = true; }
+            }
+            if (kn.locked != isLocked) { kn.locked = isLocked; dirty = true; }
+            if (dirty) kn.repaint();
         }
     }
 
@@ -467,7 +484,6 @@ void Diode77Editor::timerCallback()
     s.length = d.length; s.hits = d.hits; s.cursor = d.cursor; s.playStep = d.playStep;
     s.valueMode = d.lockMode;
     for (int i = 0; i < 32; ++i) s.values[(size_t) i] = d.lane[(size_t) i];
-    if (d.lockMode) s.playStep = -1;   // the cursor follows the playing step instead
     s.annunciators = (d.write ? LcdState::Write : 0) | (d.chain ? LcdState::Chain : 0) | (d.cmbn ? LcdState::Cmbn : 0) | (d.lockMode ? LcdState::Lock : 0) | (d.accentArmed ? LcdState::Accent : 0);
     if (touchTimer > 0 && touchedKnob >= 0)
     {
