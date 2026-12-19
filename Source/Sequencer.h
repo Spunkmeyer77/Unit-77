@@ -40,6 +40,7 @@ enum Key : int
 {
     KeyNum1 = 0,            // 0..15: keys 1-16
     KeyFunc = 16, KeyA, KeyB, KeyC, KeyChain1, KeyChain2, KeyBasic, KeyChainWrite, KeyStepDown, KeyStepUp, KeyDC, KeyDS, KeyStart,
+    KeyLock,                // the LOCK button: parameter-lock mode on / off (WRITE mode)
     kNumKeys,
     KeyAudition = 100,      // 100 + voice: play the sound only (EDIT SOUND)
     KeySetLock = 0x10000,   // + knob << 8 + value (0..254, 255 = remove): lock a knob on the step

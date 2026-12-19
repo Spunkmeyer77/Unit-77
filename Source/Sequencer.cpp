@@ -126,7 +126,13 @@ void Sequencer::key (int k, bool write, std::array<Event, kMaxEvents>& ev, int& 
             keyVoice = v;
             if (basicArmed) { viewVoice = v; basicArmed = false; message ("VIEW", kInstName[v]); return; }
             viewVoice = v;
-            if (eraseArmed) { p.inst[(size_t) v] = 0; eraseArmed = false; message ("ERASE", kInstName[v]); return; }
+            if (eraseArmed)   // stopped: erase the stroke at the cursor; running: the whole instrument
+            {
+                eraseArmed = false;
+                if (running) { p.inst[(size_t) v] = 0; message ("ERASE", kInstName[v]); }
+                else { p.inst[(size_t) v] &= ~(1u << cursor); std::snprintf (b, 16, "STEP%d", cursor + 1); message ("ERASE", b); }
+                return;
+            }
             if (nev < kMaxEvents) ev[(size_t) nev++] = { 0, v, accentArmed };
             if (running && playing == selected())
             {
@@ -138,11 +144,12 @@ void Sequencer::key (int k, bool write, std::array<Event, kMaxEvents>& ev, int& 
                     if (accentArmed) p.accent |= 1u << s;
                 }
             }
-            else if (! running)
+            else if (! running)   // step entry: the stroke goes on the cursor step, and the cursor moves to the next step
             {
                 const uint32_t bit = 1u << cursor;
-                p.inst[(size_t) v] ^= bit;
-                if (accentArmed && (p.inst[(size_t) v] & bit)) p.accent |= bit;
+                p.inst[(size_t) v] |= bit;
+                if (accentArmed) p.accent |= bit;
+                cursor = (cursor + 1) % p.length;
             }
             return;
         }
@@ -265,6 +272,10 @@ void Sequencer::key (int k, bool write, std::array<Event, kMaxEvents>& ev, int& 
         case KeyDS:
             if (running && inSong()) { pendingDS = true; message ("D.S.", "NEXT"); }
             else if (running && cmbnFirst >= 0) { playing = playing >= cmbnLast ? cmbnFirst : playing + 1; counter = 0; }
+            break;
+        case KeyLock:
+            if (write && ! inSong()) { lockMode = ! lockMode; message ("LOCK", lockMode ? "ON" : "OFF"); }
+            else message ("LOCK", inSong() ? "BASIC?" : "WRITE?");
             break;
         case KeyStart:
             if (barSelArmed) key (KeyDC, write, ev, nev);

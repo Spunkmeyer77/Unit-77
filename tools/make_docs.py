@@ -84,6 +84,12 @@ doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, 
 if MAKE_MANUAL: doc.build(story, onFirstPage=page, onLaterPages=page)
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
+        chapter('Version 0.1.6',
+            Paragraph('- METRO button (under the LCD): the metronome in WRITE mode is now off unless METRO is on (a red lamp shows it). The METRONOME fader still sets its level.<br/>'
+                      '- LOCK button (under the LCD): parameter-lock mode on / off, with a lamp. It switches MODE to WRITE if needed. FUNC SET + 9 still works too.<br/>'
+                      '- Step writing works like the original: press an instrument key and the hit goes on the cursor step, and the cursor moves on to the next step '
+                      '(STEP UP / STEP DOWN to skip or go back). CHAIN WRITE + an instrument key erases the hit at the cursor (while running: the whole instrument).<br/>'
+                      '- With EDIT SOUND on, the instrument keys still write in WRITE mode (and choose the sound page); in PLAY mode they only play the sound.', B)),
         chapter('Version 0.1.5',
             Paragraph('- EDIT SOUND: with the switch on SOUND, keys 1-16 only choose the instrument and play its sound; they no longer change the pattern or write. '
                       'The page you used last opens again with the song.<br/>'

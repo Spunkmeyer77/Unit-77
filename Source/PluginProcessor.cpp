@@ -71,6 +71,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Diode77Processor::layout()
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "modePlay", 1 }, "Mode Play", true));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "editSound", 1 }, "Edit Sound", false));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "light", 1 }, "LCD Light", false));
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "metronome", 1 }, "Metronome", false));
     return l;
 }
 
@@ -156,7 +157,8 @@ void Diode77Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             seq.key (padQueue[(size_t) r].load (std::memory_order_relaxed), write, events, nev);
             padRead.store ((r + 1) % kPadQueue, std::memory_order_release);
         }
-        seq.process (ppq, bps, n, hostRuns, write, events, nev);
+        // the metronome clicks in WRITE mode only when the METRO button is on
+        seq.process (ppq, bps, n, hostRuns, write && params.getRawParameterValue ("metronome")->load() > 0.5f, events, nev);
         if (seq.clapAndCymbalToggled)
         {
             seq.clapAndCymbalToggled = false;

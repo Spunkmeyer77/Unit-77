@@ -163,6 +163,12 @@ void LightButton::paintButton (juce::Graphics& g, bool, bool down)
     g.fillRoundedRectangle (b.translated (0, 2), 4);
     g.setGradientFill (juce::ColourGradient (on ? juce::Colour (0xff1a1a1c) : juce::Colour (0xff3a3a3e), b.getX(), b.getY(), juce::Colour (0xff141416), b.getX(), b.getBottom(), false));
     g.fillRoundedRectangle (on ? b.translated (0, 1.5f) : b, 4);
+    if (getToggleState())   // a small lamp in the cap shows it is on
+    {
+        const auto lamp = juce::Rectangle<float> (b.getWidth() * 0.5f, b.getHeight() * 0.22f).withCentre (b.getCentre().translated (0, 1.5f));
+        g.setColour (juce::Colour (0x55ff3a20)); g.fillRoundedRectangle (lamp.expanded (3, 2), 3);
+        g.setColour (juce::Colour (0xffff4a2d)); g.fillRoundedRectangle (lamp, 2);
+    }
 }
 
 void Led::paint (juce::Graphics& g)
@@ -288,6 +294,15 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
     modeAtt = std::make_unique<ButtonAtt> (prm, "modePlay", modeSwitch);
     editAtt = std::make_unique<ButtonAtt> (prm, "editSound", editSwitch);
     lightAtt = std::make_unique<ButtonAtt> (prm, "light", lightButton);
+    addAndMakeVisible (lockButton); addAndMakeVisible (metroButton);
+    metroAtt = std::make_unique<ButtonAtt> (prm, "metronome", metroButton);
+    lockButton.setClickingTogglesState (false);   // lit from the sequencer's LOCK mode
+    lockButton.onClick = [this]
+    {
+        if (modeSwitch.getToggleState())   // LOCK works in WRITE mode: go there
+            if (auto* p = proc.params.getParameter ("modePlay")) p->setValueNotifyingHost (0.0f);
+        proc.pressKey (kpr77::KeyLock);
+    };
     editSwitch.onStateChange = [this] { showPage(); };
     addAndMakeVisible (ledTempo); addAndMakeVisible (ledRecord); addAndMakeVisible (lcd);
 
@@ -342,14 +357,14 @@ void Diode77Editor::keyPressed (int i)
 {
     // EDIT SOUND: keys 1-16 choose the instrument and only play its sound (no pattern change, no writing);
     // the ACCENT keys show the accent / metal page
+    // (in WRITE mode they still write, as always; in PLAY mode they only play the sound, no pattern change)
     if (i < 16 && editSwitch.getToggleState())
     {
         const int v = i < 8 ? kRow1Voice[i] : kRow2Voice[i - 8];
         soundPage = v < 0 ? 8 : kVoicePage[v];
-        if (v >= 0) proc.pressKey (kpr77::KeyAudition + v);
         proc.params.state.setProperty ("soundPage", soundPage, nullptr);   // reopens on this page
         showPage();
-        return;
+        if (modeSwitch.getToggleState()) { if (v >= 0) proc.pressKey (kpr77::KeyAudition + v); return; }
     }
     proc.pressKey (i);   // the sequencer decides what the key does (plays, writes, selects...)
 }
@@ -374,6 +389,7 @@ void Diode77Editor::timerCallback()
     latch (kpr77::KeyStart, d.running);
     latch (kpr77::KeyBasic, d.basicArmed);
     latch (kpr77::KeyDC, d.barSelect);
+    if (lockButton.getToggleState() != d.lockMode) lockButton.setToggleState (d.lockMode, juce::dontSendNotification);
 
     // LOCK mode: the knobs show and edit the locks of the cursor step (or the playing step)
     if (d.lockMode != lockShown)
@@ -498,6 +514,8 @@ void Diode77Editor::resized()
     modeSwitch.setBounds (at (kModeSwitch.x, kModeSwitch.y, 100, 30));
     editSwitch.setBounds (at (kEditSwitch.x, kEditSwitch.y, 100, 30));
     lightButton.setBounds (at (kLightButton.x, kLightButton.y, kLightW, kLightH));
+    lockButton.setBounds (at (kLockButton.x, kLockButton.y, kLightW, kLightH));
+    metroButton.setBounds (at (kMetroButton.x, kMetroButton.y, kLightW, kLightH));
     ledTempo.setBounds (at (kLedTempo.x, kLedTempo.y, 100, 50));
     ledRecord.setBounds (at (kLedRecord.x, kLedRecord.y, 100, 50));
     lcd.setBounds (juce::Rectangle<float> (kLcdX * k, kLcdY * k, kLcdW * k, kLcdH * k).toNearestInt());

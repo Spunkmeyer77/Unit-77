@@ -114,8 +114,8 @@ private:
     std::vector<std::unique_ptr<KnobSlider>> lockKnobs;             // LOCK mode: the same knobs, editing the step's locks
     bool lockShown = false, updatingLocks = false;
     SlideSwitch modeSwitch, editSwitch;
-    std::unique_ptr<ButtonAtt> modeAtt, editAtt, lightAtt;
-    LightButton lightButton;
+    std::unique_ptr<ButtonAtt> modeAtt, editAtt, lightAtt, metroAtt;
+    LightButton lightButton, lockButton, metroButton;
     Led ledTempo, ledRecord;
     Lcd lcd;
     std::vector<std::unique_ptr<PanelKey>> keys;                    // 16 instrument keys, then the 13 on the right

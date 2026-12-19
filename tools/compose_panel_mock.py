@@ -54,7 +54,7 @@ text('SLOW',1180,345,F(20)); text('FAST',1364,345,F(20)); text('TEMPO',1272,390,
 text('VOLUME',2365,390,F(22))
 text('MODE',993,205,F(19)); text('WRITE',946,122,F(14)); text('PLAY',1044,122,F(14))
 text('EDIT SOUND',993,342,F(19)); text('FADERS',946,258,F(14)); text('SOUND',1044,258,F(14))
-text('LIGHT',190,323,F(16),anchor='lm')
+text('LIGHT',190,323,F(16),anchor='lm'); text('LOCK',364,323,F(16),anchor='lm'); text('METRO',534,323,F(16),anchor='lm')
 # brand under the LCD
 
 def hexlogo(cx,cy,r,col):

@@ -34,6 +34,7 @@ constexpr P kLedTempo { 918, 101 }, kLedRecord { 1146, 101 };   // the LED windo
 constexpr float kLcdX = 137, kLcdY = 130, kLcdW = 661, kLcdH = 147;
 constexpr P kLightButton { 156, 323 };
 constexpr float kLightW = 50, kLightH = 34;
+constexpr P kLockButton { 330, 323 }, kMetroButton { 500, 323 };   // same size as LIGHT
 constexpr P kVersion { 790, 330 };
 
 // the fader area (EDIT SOUND shows the sound knobs here) and the logo (About window)

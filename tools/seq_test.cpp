@@ -19,13 +19,10 @@ int main()
     p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f);
     run (0.05);
     auto key = [&] (int k) { p.pressKey (k); run (0.02); };
-    for (int s = 0; s < 16; ++s)
-    {
-        if (s % 4 == 0) key (8);          // BD (key 9)
-        if (s == 4 || s == 12) key (10);  // SD (key 11)
-        if (s % 2 == 0) key (12);         // CH (key 13)
-        key (kpr77::KeyStepUp);
-    }
+    // step entry: a key writes on the cursor step and moves to the next one; STEP UP skips a step
+    for (int s = 0; s < 16; ++s) key (s % 4 == 0 ? 8 : (int) kpr77::KeyStepUp);              // BD (key 9)
+    for (int s = 0; s < 16; ++s) key (s == 4 || s == 12 ? 10 : (int) kpr77::KeyStepUp);     // SD (key 11)
+    for (int s = 0; s < 16; ++s) key (s % 2 == 0 ? 12 : (int) kpr77::KeyStepUp);            // CH (key 13)
     auto d = show();
     CHECK (d.hits == 0x5555u, "closed hat view %08x", d.hits);
     // PLAY mode, START: one bar at 120 BPM = 2 s
@@ -43,6 +40,7 @@ int main()
 
     // pattern length: FUNC + 2 = 8 steps -> BD on 0 and 4 every 8 steps
     p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f);
+    p.params.getParameter ("metronome")->setValueNotifyingHost (1.0f);
     key (kpr77::KeyFunc); key (1);
     d = show();
     CHECK (d.length == 8, "length %d", d.length);
@@ -152,6 +150,29 @@ int main()
     const int zFree = bdCrossings (r);
     std::printf ("BD zero crossings in 0.2 s: locked %d, free %d\n", zLocked, zFree);
     CHECK (zLocked > zFree + 4, "the lock raises the BD pitch");
+    // real-time writing while the HOST plays (Live running), metronome off: no clicks, the hits land on steps
+    {
+        struct Head : juce::AudioPlayHead
+        {
+            double ppq = 0; bool playing = true;
+            juce::Optional<PositionInfo> getPosition() const override
+            { PositionInfo i; i.setIsPlaying (playing); i.setBpm (120.0); i.setPpqPosition (ppq); return i; }
+        } head;
+        Diode77Processor h; h.setPlayConfigDetails (0, 2, sr, bs); h.prepareToPlay (sr, bs); h.setPlayHead (&head);
+        h.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f);   // WRITE
+        auto hrun = [&] (double secs) { for (int i = 0; i < (int) (secs * sr / bs); ++i) { buf.clear(); h.processBlock (buf, midi); head.ppq += bs / sr * 2.0; } };
+        hrun (0.1);
+        const int mt0 = h.hitCount[8].load();
+        hrun (0.4); h.pressKey (8); hrun (0.5); h.pressKey (12); hrun (1.0);
+        kpr77::SeqDisplay hd; h.getDisplay (hd);
+        std::printf ("host write: [%s] [%s] hits %08x metronome %d\n", hd.line1, hd.line2, hd.hits, h.hitCount[8].load() - mt0);
+        CHECK (h.hitCount[8].load() - mt0 == 0, "metronome off by default");
+        const int bd0 = h.hitCount[0].load(); hrun (2.0);
+        CHECK (h.hitCount[0].load() - bd0 == 1, "recorded BD plays back once per bar: %d", h.hitCount[0].load() - bd0);
+        // LOCK button
+        h.pressKey (kpr77::KeyLock); hrun (0.05); h.getDisplay (hd);
+        CHECK (hd.lockMode, "LOCK button");
+    }
     std::printf (fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails;
 }
