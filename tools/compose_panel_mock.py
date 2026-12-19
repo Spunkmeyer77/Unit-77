@@ -1,0 +1,67 @@
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import math
+bg=Image.open('Assets/ui_src/panel_bg.jpg').convert('RGBA')
+P=lambda n: Image.open(f'Assets/ui_src/{n}.png')
+F=lambda s,b=True: ImageFont.truetype('/usr/share/fonts/opentype/inter/Inter-Bold.otf' if b else '/usr/share/fonts/opentype/inter/Inter-Medium.otf', s)
+# --- layout (background pixels)
+top_x=[147,317,488,655,822,988,1155,1322]; row1_y=622; row2_y=804
+right_top=[(1497,620),(1662,620),(1804,620),(1947,620),(2115,620),(2252,620),(2412,620)]
+right_bot=[(1508,817),(1676,824),(1847,824),(2039,822),(2198,816),(2397,824)]
+knobs=[(1272,233),(2365,233)]
+fader_x=[1527,1624,1721,1818,1914,2010,2107]
+def put(img,cx,cy,w):
+    im=img.copy(); r=w/im.width; im=im.resize((int(im.width*r),int(im.height*r)),Image.LANCZOS)
+    # soft contact shadow
+    sh=Image.new('RGBA',im.size,(0,0,0,0)); sh.putalpha(im.getchannel('A').point(lambda a:int(a*0.55)))
+    sh=sh.filter(ImageFilter.GaussianBlur(6)); bg.alpha_composite(sh,(int(cx-im.width/2+4),int(cy-im.height/2+7)))
+    bg.alpha_composite(im,(int(cx-im.width/2),int(cy-im.height/2)))
+d=ImageDraw.Draw(bg)
+for x in top_x:
+    put(P('key_up'),x,row1_y-4,104); put(P('key_up'),x,row2_y-4,104)
+for (x,y) in right_top: put(P('key_up'),x,y-4,86)
+for i,(x,y) in enumerate(right_bot): put(P('start_up' if i==5 else 'key_up'),x,y-6,118 if i<5 else 140)
+for (x,y) in knobs: put(P('knob'),x,y,176)
+for i,x in enumerate(fader_x):
+    # tick scales
+    for t in range(11):
+        yy=150+t*19.5; d.line([(x-38,yy),(x-26,yy)],fill=(190,190,190,170),width=2); d.line([(x+26,yy),(x+38,yy)],fill=(190,190,190,170),width=2)
+    put(P('fader'),x,300,66)
+# slide-switch nubs
+for (x,y) in [(975,167),(1012,302)]:
+    d.rounded_rectangle([x-17,y-14,x+17,y+14],radius=3,fill=(226,190,120,255),outline=(120,95,55,255),width=2)
+    d.line([(x,y-10),(x,y+10)],fill=(150,120,70,255),width=2)
+# red LED above MODE
+d.ellipse([893,103,905,115],fill=(150,20,15,255),outline=(60,10,10,255))
+# labels
+cream=(232,224,206,255)
+def text(s,x,y,f,fill=cream,anchor='mm'): d.text((x,y),s,font=f,fill=fill,anchor=anchor)
+for i,n in enumerate(['METRO-\nNOME','ACCENT','BD','SD','HH','CYM/\nCLPS','TOM']): d.multiline_text((fader_x[i],398),n,font=F(17),fill=cream,anchor='mm',align='center')
+text('MAX',1468,150,F(16)); text('MIN',1468,345,F(16))
+text('SLOW',1180,345,F(20)); text('FAST',1364,345,F(20)); text('TEMPO',1272,390,F(20))
+text('VOLUME',2365,390,F(22))
+text('MODE',993,205,F(19)); text('WRITE',946,122,F(14)); text('PLAY',1044,122,F(14))
+text('CHAIN END',993,342,F(19)); text('Fine',946,258,F(16)); text('D.S.',1044,258,F(16))
+text('LIGHT',190,323,F(16),anchor='lm')
+# brand under the LCD
+text('DIODE 77',70,415,F(62),fill=(236,230,214,255),anchor='lm'); text('TRANSISTOR LABS',440,398,F(28),fill=(232,102,42,255),anchor='lm'); text('PROGRAMMABLE RHYTHM',440,432,F(22),anchor='lm')
+# key numbers & instrument legends
+for i,x in enumerate(top_x):
+    text(str(i+1),x,row1_y-4,F(40),fill=(40,40,40,255)); text(str(i+9),x,row2_y-4,F(40),fill=(40,40,40,255))
+legend=['ACCENT','CYM / CLPS','OPEN HH','HIGH TOM']; legend2=['BASS DRUM','SNARE DRUM','CLOSED HH','LOW TOM']
+for k in range(4):
+    cx=(top_x[2*k]+top_x[2*k+1])/2
+    d.rectangle([cx-120,690,cx+120,712],fill=(214,208,190,255)); text(legend[k],cx,701,F(16),fill=(30,90,60,255))
+    d.rectangle([cx-120,722,cx+120,744],fill=(214,208,190,255)); text(legend2[k],cx,733,F(16),fill=(30,90,60,255))
+for (x,y),s in zip(right_top,['','A','B','C','CHAIN\nI','CHAIN\nII','BASIC']):
+    d.multiline_text((x,y-4),s,font=F(30 if len(s)==1 else 17),fill=(40,40,40,255),anchor='mm',align='center')
+for (x,y),s in zip(right_bot,['CHAIN\nWRITE','STEP\nDOWN','STEP\nUP','D.C.','D.S.','START/\nSTOP']):
+    d.multiline_text((x,y-6),s,font=F(19),fill=(40,40,40,255) if s[0]!='S' or 'STEP' in s else (255,255,255,255),anchor='mm',align='center')
+d.multiline_text((1662,690),'SAVE',font=F(15),fill=cream,anchor='mm'); text('LOAD TAPE',1804,690,F(15)); text('CHECK',1947,690,F(15))
+# LCD contents (demo)
+lcd=(55,64,48,255)
+for j in range(16):
+    x=170+j*38; d.text((x,220),str(j+1),font=F(14,False),fill=lcd,anchor='mm')
+    if j%4==0: d.rectangle([x-9,165,x+9,183],fill=lcd)
+text('A-01',740,160,F(26),fill=lcd); text('BAR 1',740,250,F(18),fill=lcd)
+d.text((790,330),'v0.2.0',font=F(15),fill=(80,80,80,255),anchor='rm')
+bg.convert('RGB').save('/tmp/panel_mock.png'); bg.convert('RGB').resize((1272,496)).save('/tmp/panel_mock_small.png')
