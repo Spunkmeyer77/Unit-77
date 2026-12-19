@@ -49,6 +49,11 @@ void Sequencer::key (int k, bool write, std::array<Event, kMaxEvents>& ev, int& 
 {
     char a[16], b[16];
     keyVoice = -1;
+    if (k >= KeyAudition && k < KeyAudition + kSeqInstruments)   // EDIT SOUND: the key only plays its sound
+    {
+        if (nev < kMaxEvents) ev[(size_t) nev++] = { 0, k - KeyAudition, false };
+        return;
+    }
     if (k >= KeyNum1 && k < KeyNum1 + 16)
     {
         const int n = k - KeyNum1;   // 0..15

@@ -2,6 +2,8 @@
 #include "PluginEditor.h"
 #include "Layout.h"
 #include "BinaryData.h"
+#include "KnobUnits.h"
+#include <cmath>
 
 namespace
 {
@@ -22,6 +24,35 @@ const char* const kKnobCaption[kpr77::kNumKnobs] {
     "TUNE", "DECAY", "ATTACK", "TUNE", "DECAY", "SNAPPY", "SNAPPY DECAY", "TUNE", "DECAY", "BEND", "TUNE", "DECAY", "BEND",
     "TONE", "DECAY", "REVERB", "REVERB DECAY", "DECAY", "TONE", "DECAY", "TONE", "HIT DECAY", "RING DECAY", "TONE",
     "ACCENT AMOUNT", "METAL TUNE" };
+
+// what a sound knob is set to, in real units where they mean something (measured through the engine: KnobUnits.h)
+juce::String knobText (int k, float v)
+{
+    using namespace kpr77;
+    auto ms = [] (double t) { return t < 1000.0 ? juce::String (juce::roundToInt (t)) + " MS" : juce::String (t / 1000.0, t < 9950.0 ? 2 : 1) + " S"; };
+    for (const auto& u : kKnobUnits)
+        if (u.knob == k)
+        {
+            const float x = juce::jlimit (0.0f, 1.0f, v) * (kKnobUnitPoints - 1);
+            const int i = juce::jmin ((int) x, kKnobUnitPoints - 2);
+            float lo = u.v[i], hi = u.v[i + 1];
+            if (u.kind == 2) { lo = juce::jmax (lo, u.v[0]); for (int j = 1; j <= i; ++j) lo = juce::jmax (lo, u.v[j]); hi = juce::jmax (hi, lo); }
+            const double val = lo + (hi - lo) * (x - (float) i);
+            return u.kind == 1 ? juce::String (juce::roundToInt (val)) + " HZ" : ms (val);
+        }
+    const double span3 = std::pow (3.0, 2.0 * v - 1.0);
+    switch (k)
+    {
+        case CyHitDecay:    return ms (4.605 * 76.9 * span3);    // -40 dB of the hit part
+        case CyRingDecay:   return ms (4.605 * 675.0 * span3);   // -40 dB of the ring
+        case CpReverbDecay: return ms (4.605 * 216.0 * span3);
+        case SdSnappy:      { const int db = juce::roundToInt (20.0 * std::log10 (std::pow (4.0, 2.0 * v - 1.0))); return (db > 0 ? "+" : "") + juce::String (db) + " DB"; }
+        case CpReverb:      { if (v < 0.005f) return "OFF"; const int db = juce::roundToInt (20.0 * std::log10 (2.0 * v)); return (db > 0 ? "+" : "") + juce::String (db) + " DB"; }
+        case AccentAmount:  return "+" + juce::String (20.0 * std::log10 (1.0 + 0.6 * std::pow (2.0, 2.0 * v - 1.0)), 1) + "DB";
+        case MetalTune:     { const double st = 12.0 * std::log2 (std::pow (1.5, 2.0 * v - 1.0)); return (st >= 0.05 ? "+" : "") + juce::String (st, 1) + "ST"; }
+        default:            return juce::String (v * 10.0f, 1);   // a 0-10 scale
+    }
+}
 
 juce::Image load (const char* data, int size) { return juce::ImageCache::getFromMemory (data, size); }
 } // namespace
@@ -247,6 +278,7 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
         addAndMakeVisible (*keys[(size_t) i]);
     }
 
+    soundPage = juce::jlimit (0, 8, (int) proc.params.state.getProperty ("soundPage", 0));
     addChildComponent (about);
     setResizable (true, true);
     setResizeLimits (954, 372, 2544, 992);
@@ -277,14 +309,18 @@ void Diode77Editor::showPage()
 
 void Diode77Editor::keyPressed (int i)
 {
-    proc.pressKey (i);   // the sequencer decides what the key does (plays, writes, selects...)
-    // EDIT SOUND follows the instrument keys; the ACCENT keys show the accent / metal page
+    // EDIT SOUND: keys 1-16 choose the instrument and only play its sound (no pattern change, no writing);
+    // the ACCENT keys show the accent / metal page
     if (i < 16 && editSwitch.getToggleState())
     {
         const int v = i < 8 ? kRow1Voice[i] : kRow2Voice[i - 8];
         soundPage = v < 0 ? 8 : kVoicePage[v];
+        if (v >= 0) proc.pressKey (kpr77::KeyAudition + v);
+        proc.params.state.setProperty ("soundPage", soundPage, nullptr);   // reopens on this page
         showPage();
+        return;
     }
+    proc.pressKey (i);   // the sequencer decides what the key does (plays, writes, selects...)
 }
 
 void Diode77Editor::timerCallback()
@@ -317,11 +353,10 @@ void Diode77Editor::timerCallback()
     if (touchTimer > 0 && touchedKnob >= 0)
     {
         --touchTimer;
-        const float v = (float) soundKnobs[(size_t) touchedKnob]->getValue();
-        const int pct = juce::roundToInt ((v - 0.5f) * 200.0f);
         s.line1 = kKnobShort[touchedKnob];
-        s.line2 = (pct > 0 ? "+" : "") + juce::String (pct);
+        s.line2 = knobText (touchedKnob, (float) soundKnobs[(size_t) touchedKnob]->getValue());
     }
+    else if (editSwitch.getToggleState() && ! d.running) { s.line1 = "SOUND"; s.line2 = kPageName[soundPage]; }
     else { s.line1 = d.line1; s.line2 = d.line2; }
     lcd.setState (s);
 }

@@ -36,7 +36,8 @@ enum Key : int
 {
     KeyNum1 = 0,            // 0..15: keys 1-16
     KeyFunc = 16, KeyA, KeyB, KeyC, KeyChain1, KeyChain2, KeyBasic, KeyChainWrite, KeyStepDown, KeyStepUp, KeyDC, KeyDS, KeyStart,
-    kNumKeys
+    kNumKeys,
+    KeyAudition = 100       // 100 + voice: play the sound only (EDIT SOUND)
 };
 
 // what the panel shows (copied out under a lock)
