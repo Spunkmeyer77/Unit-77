@@ -57,6 +57,13 @@ def hexlogo(cx,cy,r,col):
     d.polygon(pts,outline=col,width=4); d.text((cx,cy+1),'TR',font=F(int(r*0.95)),fill=col,anchor='mm')
 hexlogo(100,415,34,(232,102,42,255)); text('TRANSISTOR LABS',150,415,F(30),fill=(232,102,42,255),anchor='lm')
 text('DIODE 77',560,404,F(46),fill=(236,230,214,255),anchor='lm'); text('PROGRAMMABLE RHYTHM',562,442,F(20),anchor='lm')
+def corner(cx,cy,half,num=None):
+    x0,y0=cx-half+6,cy-half+4
+    d.polygon([(x0,y0),(x0+24,y0),(x0,y0+24)],fill=(25,25,25,255))
+    if num: d.text((x0+3,y0+1),num,font=F(11),fill=(235,230,215,255))
+for i,x in enumerate(top_x): corner(x,row1_y-4,48,str(i+1))
+for i,x in enumerate(top_x[:2]): corner(x,row2_y-4,48,str(i+9)[-1])
+corner(right_bot[3][0],right_bot[3][1]-6,55)
 # key numbers & instrument legends
 for i,x in enumerate(top_x):
     text(str(i+1),x,row1_y-4,F(40),fill=(40,40,40,255)); text(str(i+9),x,row2_y-4,F(40),fill=(40,40,40,255))
@@ -67,14 +74,21 @@ for k in range(4):
     d.rectangle([cx-120,704,cx+120,722],fill=(214,208,190,255)); text(legend2[k],cx,713,F(15),fill=(30,90,60,255))
 for (x,y),s in zip(right_top,['','A','B','C','CHAIN\nI','CHAIN\nII','BASIC']):
     d.multiline_text((x,y-4),s,font=F(30 if len(s)==1 else 17),fill=(40,40,40,255),anchor='mm',align='center')
-for (x,y),s in zip(right_bot,['CHAIN\nWRITE','STEP\nDOWN','STEP\nUP','D.C.','D.S.','START/\nSTOP']):
-    d.multiline_text((x,y-6),s,font=F(19),fill=(40,40,40,255) if s[0]!='S' or 'STEP' in s else (255,255,255,255),anchor='mm',align='center')
+for (x,y),s in zip(right_bot,['CHAIN\nWRITE','STEP\nDOWN','STEP\nUP','','','START/\nSTOP']):
+    d.multiline_text((x,y-6),s,font=F(19),fill=(255,255,255,255) if s.startswith('START') else (40,40,40,255),anchor='mm',align='center')
 d.multiline_text((1662,690),'SAVE',font=F(15),fill=cream,anchor='mm'); text('LOAD TAPE',1804,690,F(15)); text('CHECK',1947,690,F(15))
 yel=(240,200,60,255)
-for x,t in zip(top_x[2:],['1/16','1/32','1/16 T','1/32 T','CYM/CLPS','TOM FLAM']): text(t,x,880,F(17),fill=yel)
-text('Fine/D.S.',top_x[7],904,F(15),fill=yel)
+DJ=lambda sz: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',sz)
+SER=lambda sz: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSerif-BoldItalic.ttf',sz)
+for x,t in zip(top_x[2:6],['\u2669 = 4','\u2669 = 6','\u2669 = 8','\u2669 = 12']): d.text((x,878),t,font=DJ(19),fill=yel,anchor='mm')
+d.text((top_x[5],904),'\u00a7  \u2016:',font=DJ(16),fill=yel,anchor='mm')                 # segno, repeat start
+for x,t in [(top_x[6],'CYM/CLPS'),(top_x[7],'TOM FLAM')]:
+    w=d.textlength(t,font=F(16)); d.rectangle([x-w/2-5,866,x+w/2+5,890],outline=yel,width=2); text(t,x,878,F(16),fill=yel)
+d.text((top_x[6],904),':\u2016',font=DJ(16),fill=yel,anchor='mm')                            # repeat end
+d.text((top_x[7],904),'\u2016 Fine/D.S.',font=SER(16),fill=yel,anchor='mm')                    # end mark
 text('BASIC F.',1497,560,F(15),fill=yel); text('CHAIN F.',1497,690,F(15),fill=yel)
 text('CHAIN VIEW',2183,690,F(17),fill=yel); text('BASIC VIEW',2412,690,F(15),fill=(40,140,80,255))
+for (x,y),t in [(right_bot[3],'D.C.'),(right_bot[4],'D.S.')]: d.text((x,y-6),t,font=SER(28),fill=(40,40,40,255),anchor='mm')
 # LCD contents (demo)
 lcd=(55,64,48,255)
 for j in range(16):
