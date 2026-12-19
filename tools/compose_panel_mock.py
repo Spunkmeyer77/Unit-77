@@ -30,8 +30,16 @@ for i,x in enumerate(fader_x):
 for (x,y) in [(975,167),(1012,302)]:
     d.rounded_rectangle([x-17,y-14,x+17,y+14],radius=3,fill=(226,190,120,255),outline=(120,95,55,255),width=2)
     d.line([(x,y-10),(x,y+10)],fill=(150,120,70,255),width=2)
-# red LED above MODE
-d.ellipse([893,103,905,115],fill=(150,20,15,255),outline=(60,10,10,255))
+# two identical round red LEDs: by MODE (tempo beat) and at the top-left of the tempo section (record / MIDI in)
+def led(x,y,lit):
+    if lit:
+        glow=Image.new('RGBA',bg.size,(0,0,0,0)); g=ImageDraw.Draw(glow); g.ellipse([x-16,y-16,x+16,y+16],fill=(255,40,20,110))
+        bg.alpha_composite(glow.filter(ImageFilter.GaussianBlur(7)))
+    d.ellipse([x-8,y-8,x+8,y+8],fill=(40,30,30,255))
+    d.ellipse([x-6,y-6,x+6,y+6],fill=(255,70,45,255) if lit else (120,18,14,255))
+    d.ellipse([x-3,y-4,x,y-1],fill=(255,200,190,200) if lit else (190,90,80,160))
+d.rectangle([1120,93,1168,108],fill=(38,38,40,255))   # cover the slot the background had there
+led(899,109,True); led(1143,101,False)
 # labels
 cream=(232,224,206,255)
 def text(s,x,y,f,fill=cream,anchor='mm'): d.text((x,y),s,font=f,fill=fill,anchor=anchor)
@@ -40,23 +48,33 @@ text('MAX',1468,150,F(16)); text('MIN',1468,345,F(16))
 text('SLOW',1180,345,F(20)); text('FAST',1364,345,F(20)); text('TEMPO',1272,390,F(20))
 text('VOLUME',2365,390,F(22))
 text('MODE',993,205,F(19)); text('WRITE',946,122,F(14)); text('PLAY',1044,122,F(14))
-text('CHAIN END',993,342,F(19)); text('Fine',946,258,F(16)); text('D.S.',1044,258,F(16))
+text('EDIT SOUND',993,342,F(19)); text('FADERS',946,258,F(14)); text('SOUND',1044,258,F(14))
 text('LIGHT',190,323,F(16),anchor='lm')
 # brand under the LCD
-text('DIODE 77',70,415,F(62),fill=(236,230,214,255),anchor='lm'); text('TRANSISTOR LABS',440,398,F(28),fill=(232,102,42,255),anchor='lm'); text('PROGRAMMABLE RHYTHM',440,432,F(22),anchor='lm')
+
+def hexlogo(cx,cy,r,col):
+    pts=[(cx+r*math.cos(math.radians(60*i+30)),cy+r*math.sin(math.radians(60*i+30))) for i in range(6)]
+    d.polygon(pts,outline=col,width=4); d.text((cx,cy+1),'TR',font=F(int(r*0.95)),fill=col,anchor='mm')
+hexlogo(100,415,34,(232,102,42,255)); text('TRANSISTOR LABS',150,415,F(30),fill=(232,102,42,255),anchor='lm')
+text('DIODE 77',560,404,F(46),fill=(236,230,214,255),anchor='lm'); text('PROGRAMMABLE RHYTHM',562,442,F(20),anchor='lm')
 # key numbers & instrument legends
 for i,x in enumerate(top_x):
     text(str(i+1),x,row1_y-4,F(40),fill=(40,40,40,255)); text(str(i+9),x,row2_y-4,F(40),fill=(40,40,40,255))
 legend=['ACCENT','CYM / CLPS','OPEN HH','HIGH TOM']; legend2=['BASS DRUM','SNARE DRUM','CLOSED HH','LOW TOM']
 for k in range(4):
     cx=(top_x[2*k]+top_x[2*k+1])/2
-    d.rectangle([cx-120,690,cx+120,712],fill=(214,208,190,255)); text(legend[k],cx,701,F(16),fill=(30,90,60,255))
-    d.rectangle([cx-120,722,cx+120,744],fill=(214,208,190,255)); text(legend2[k],cx,733,F(16),fill=(30,90,60,255))
+    d.rectangle([cx-120,678,cx+120,696],fill=(214,208,190,255)); text(legend[k],cx,687,F(15),fill=(30,90,60,255))
+    d.rectangle([cx-120,704,cx+120,722],fill=(214,208,190,255)); text(legend2[k],cx,713,F(15),fill=(30,90,60,255))
 for (x,y),s in zip(right_top,['','A','B','C','CHAIN\nI','CHAIN\nII','BASIC']):
     d.multiline_text((x,y-4),s,font=F(30 if len(s)==1 else 17),fill=(40,40,40,255),anchor='mm',align='center')
 for (x,y),s in zip(right_bot,['CHAIN\nWRITE','STEP\nDOWN','STEP\nUP','D.C.','D.S.','START/\nSTOP']):
     d.multiline_text((x,y-6),s,font=F(19),fill=(40,40,40,255) if s[0]!='S' or 'STEP' in s else (255,255,255,255),anchor='mm',align='center')
 d.multiline_text((1662,690),'SAVE',font=F(15),fill=cream,anchor='mm'); text('LOAD TAPE',1804,690,F(15)); text('CHECK',1947,690,F(15))
+yel=(240,200,60,255)
+for x,t in zip(top_x[2:],['1/16','1/32','1/16 T','1/32 T','CYM/CLPS','TOM FLAM']): text(t,x,880,F(17),fill=yel)
+text('Fine/D.S.',top_x[7],904,F(15),fill=yel)
+text('BASIC F.',1497,560,F(15),fill=yel); text('CHAIN F.',1497,690,F(15),fill=yel)
+text('CHAIN VIEW',2183,690,F(17),fill=yel); text('BASIC VIEW',2412,690,F(15),fill=(40,140,80,255))
 # LCD contents (demo)
 lcd=(55,64,48,255)
 for j in range(16):
