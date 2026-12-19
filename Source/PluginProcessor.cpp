@@ -85,6 +85,8 @@ Diode77Processor::Diode77Processor()
     modeParam = params.getRawParameterValue ("modePlay");
     tempoParam = params.getRawParameterValue ("tempo");
     seq.makeDisplay (display, false);   // the LCD shows A-01 before any audio runs
+    activeLock.fill (-1.0f);
+    static_assert (kpr77::kLockKnobs == kpr77::kNumKnobs, "lock knobs");
 }
 
 bool Diode77Processor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -103,10 +105,12 @@ void Diode77Processor::prepareToPlay (double sampleRate, int)
 void Diode77Processor::pullParams()
 {
     kpr77::Params p;
-    for (int k = 0; k < kpr77::kNumKnobs; ++k) p.knob[(size_t) k] = knobParams[(size_t) k]->load();
+    for (int k = 0; k < kpr77::kNumKnobs; ++k)
+        p.knob[(size_t) k] = activeLock[(size_t) k] >= 0.0f ? activeLock[(size_t) k] : knobParams[(size_t) k]->load();
     for (int f = 0; f < kpr77::kNumFaders; ++f) p.fader[(size_t) f] = faderParams[(size_t) f]->load();
     p.volume = volumeParam->load();
     p.clapAndCymbal = bothParam->load() > 0.5f;
+    current = p;
     engine.setParams (p);
 }
 
@@ -180,11 +184,29 @@ void Diode77Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     int pos = 0;
     for (int e = 0; e < nev; ++e)
     {
-        const int at = juce::jlimit (0, n, events[(size_t) e].offset);
+        const auto& ev = events[(size_t) e];
+        if (ev.knob >= 0) { pendingLock[(size_t) ev.knob] = ev.value; pendingSet[(size_t) ev.knob] = true; continue; }
+        const int at = juce::jlimit (0, n, ev.offset);
         if (at > pos) { engine.render (left + pos, nullptr, at - pos); pos = at; }
-        engine.trigger ((kpr77::Voice) events[(size_t) e].voice, events[(size_t) e].accent);
-        hitCount[(size_t) events[(size_t) e].voice].fetch_add (1);
+        // this hit plays with its step's locks; a hit without them goes back to the knobs
+        if (ev.voice < kpr77::MT)
+        {
+            static constexpr int first[8] { 0, 3, 7, 10, 13, 17, 19, 21 }, count[8] { 3, 4, 3, 3, 4, 2, 2, 3 };
+            bool changed = false;
+            auto apply = [&] (int k)
+            {
+                const float v = pendingSet[(size_t) k] ? pendingLock[(size_t) k] : -1.0f;
+                if (v != activeLock[(size_t) k]) { activeLock[(size_t) k] = v; changed = true; }
+                pendingSet[(size_t) k] = false;
+            };
+            for (int k = first[ev.voice]; k < first[ev.voice] + count[ev.voice]; ++k) apply (k);
+            apply (kpr77::AccentAmount); apply (kpr77::MetalTune);
+            if (changed) pullParams();
+        }
+        engine.trigger ((kpr77::Voice) ev.voice, ev.accent);
+        hitCount[(size_t) ev.voice].fetch_add (1);
     }
+    pendingSet.fill (false);
     if (n > pos) engine.render (left + pos, nullptr, n - pos);
     for (int ch = 1; ch < buffer.getNumChannels(); ++ch)
         buffer.copyFrom (ch, 0, buffer, 0, 0, n);

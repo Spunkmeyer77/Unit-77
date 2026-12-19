@@ -16,6 +16,9 @@ namespace
 constexpr int kKeyVoice[16] { -1, -1, 7, 4, 6, 6, 3, 3,    0, 0, 1, 1, 5, 5, 2, 2 };
 const char* const kInstName[kSeqInstruments] { "BD", "SD", "LO TOM", "HI TOM", "CLAP", "CL HH", "OP HH", "CYMBAL" };
 constexpr int kMetronome = 8;   // Voice MT
+// the sound knobs of each instrument (Knob order in KprEngine.h); 24 ACCENT AMOUNT and 25 METAL TUNE go with every hit
+constexpr int kKnobFirst[kSeqInstruments] { 0, 3, 7, 10, 13, 17, 19, 21 };
+constexpr int kKnobCount[kSeqInstruments] { 3, 4, 3, 3, 4, 2, 2, 3 };
 
 void put (char* dst, const char* src) { std::snprintf (dst, 16, "%s", src); }
 void patName (char* dst, int p) { std::snprintf (dst, 16, "%c-%02d", 'A' + p / 16, p % 16 + 1); }
@@ -49,6 +52,18 @@ void Sequencer::key (int k, bool write, std::array<Event, kMaxEvents>& ev, int& 
 {
     char a[16], b[16];
     keyVoice = -1;
+    if (k >= KeySetLock && k < KeyViewLock)   // a knob turned in LOCK mode
+    {
+        const int knob = (k >> 8) & 0xff, val = k & 0xff;
+        if (knob >= kLockKnobs) return;
+        lockKnob = knob;
+        if (! (lockMode && write) || inSong()) return;
+        Pattern& p = patterns[(size_t) selected()];
+        const int st = running ? (playing == selected() ? playStep : -1) : cursor;
+        if (st >= 0 && st < p.length) p.locks[(size_t) st][(size_t) knob] = (uint8_t) val;
+        return;
+    }
+    if (k >= KeyViewLock) { lockKnob = juce::jlimit (0, kLockKnobs - 1, k - KeyViewLock); return; }
     if (k >= KeyAudition && k < KeyAudition + kSeqInstruments)   // EDIT SOUND: the key only plays its sound
     {
         if (nev < kMaxEvents) ev[(size_t) nev++] = { 0, k - KeyAudition, false };
@@ -80,6 +95,12 @@ void Sequencer::key (int k, bool write, std::array<Event, kMaxEvents>& ev, int& 
                 return;
             }
             Pattern& p = patterns[(size_t) selected()];
+            if (n == 8 && write) { lockMode = ! lockMode; message ("LOCK", lockMode ? "ON" : "OFF"); return; }
+            if (n == 9 && write)
+            {
+                for (auto& st : p.locks) st[(size_t) lockKnob] = kNoLock;
+                message ("CLEAR", "LOCKS"); return;
+            }
             if (n < 8) { p.length = (uint8_t) ((n + 1) * 4); std::snprintf (b, 16, "%d", (int) p.length); message ("LENGTH", b); cursor %= p.length; }
             else if (n >= 10 && n <= 13) { p.res = (uint8_t) (n - 10); std::snprintf (b, 16, "=%d", stepsPerBeat (p.res)); message ("STEPS", b); }
             else if (n == 14) clapAndCymbalToggled = true;   // the processor flips the parameter and shows it
@@ -289,9 +310,16 @@ void Sequencer::fireStep (int offset, std::array<Event, kMaxEvents>& ev, int& ne
     const uint32_t skip = skipStep == s ? skipMask : 0u;
     skipStep = -1; skipMask = 0;
     const bool acc = (p.accent >> s) & 1u;
+    const auto& lk = p.locks[(size_t) s];
+    auto lockEvent = [&] (int knob)
+    {
+        if (lk[(size_t) knob] != kNoLock && nev < kMaxEvents) ev[(size_t) nev++] = { offset, -1, false, knob, lk[(size_t) knob] / 254.0f };
+    };
     for (int i = 0; i < kSeqInstruments; ++i)
         if (((p.inst[(size_t) i] >> s) & 1u) && ! ((skip >> i) & 1u) && nev < kMaxEvents)
         {
+            for (int kk = kKnobFirst[i]; kk < kKnobFirst[i] + kKnobCount[i]; ++kk) lockEvent (kk);   // the locks come first
+            lockEvent (24); lockEvent (25);
             ev[(size_t) nev++] = { offset, i, acc };
             if (tomFlam && (i == 2 || i == 3)) flamPending[i - 2] = offset + (int) (0.018 * sampleRate);
         }
@@ -388,6 +416,17 @@ void Sequencer::makeDisplay (SeqDisplay& d, bool write)
     d.accentArmed = accentArmed; d.funcArmed = funcArmed; d.eraseArmed = eraseArmed;
     d.basicArmed = basicArmed; d.barSelect = barSelArmed;
     d.running = running; d.basicView = viewVoice < 0 || ! write; d.keyVoice = keyVoice;
+    d.lockMode = lockMode && write && ! song;
+    d.lockKnob = lockKnob;
+    d.lockStep = running ? (shown == playing ? playStep : -1) : cursor;
+    for (int i = 0; i < kMaxSteps; ++i)
+    {
+        const uint8_t v = p.locks[(size_t) i][(size_t) lockKnob];
+        d.lane[(size_t) i] = v == kNoLock ? -1.0f : v / 254.0f;
+    }
+    if (d.lockStep >= 0 && d.lockStep < kMaxSteps) d.stepLocks = p.locks[(size_t) d.lockStep];
+    else d.stepLocks.fill (kNoLock);
+    if (d.lockMode && running) d.cursor = d.playStep;
 
     if (msgSamples > 0) { put (d.line1, msg1); put (d.line2, msg2); return; }
     char s[16];
@@ -420,6 +459,7 @@ void Sequencer::makeDisplay (SeqDisplay& d, bool write)
     }
     if (basicArmed) put (d.line2, write ? "VIEW" : (cmbnPick >= 0 ? "CMBN-" : "BASIC"));
     if (barSelArmed) { put (d.line1, "SELECT"); if (barDigits > 0) barText (d.line2, barDigits - 1); else put (d.line2, "BAR"); }
+    if (d.lockMode && msgSamples <= 0 && ! basicArmed && ! barSelArmed) put (d.line2, "LOCK");
     if (funcArmed) put (d.line2, "FUNC");
     if (eraseArmed) put (d.line2, "ERASE");
 }
@@ -428,12 +468,19 @@ juce::MemoryBlock Sequencer::save() const
 {
     juce::MemoryOutputStream o;
     o.writeInt (0x44373753);   // "D77S"
-    o.writeInt (2);
+    o.writeInt (3);
     for (const auto& p : patterns)
     {
         o.writeByte ((char) p.length); o.writeByte ((char) p.res);
         for (auto x : p.inst) o.writeInt ((int) x);
         o.writeInt ((int) p.accent);
+        int count = 0;   // the locks, as (step, knob, value)
+        for (const auto& st : p.locks) for (auto v : st) if (v != kNoLock) ++count;
+        o.writeShort ((short) count);
+        for (int si = 0; si < kMaxSteps; ++si)
+            for (int kk = 0; kk < kLockKnobs; ++kk)
+                if (p.locks[(size_t) si][(size_t) kk] != kNoLock)
+                { o.writeByte ((char) si); o.writeByte ((char) kk); o.writeByte ((char) p.locks[(size_t) si][(size_t) kk]); }
     }
     for (const auto& c : chains)
     {
@@ -451,13 +498,23 @@ void Sequencer::load (const void* data, size_t size)
     juce::MemoryInputStream in (data, size, false);
     if (in.readInt() != 0x44373753) return;
     const int version = in.readInt();
-    if (version != 1 && version != 2) return;
+    if (version < 1 || version > 3) return;
     for (auto& p : patterns)
     {
         p.length = (uint8_t) juce::jlimit (4, 32, (int) (uint8_t) in.readByte());
         p.res = (uint8_t) ((uint8_t) in.readByte() & 3);
         for (auto& x : p.inst) x = (uint32_t) in.readInt();
         p.accent = (uint32_t) in.readInt();
+        for (auto& st : p.locks) st.fill (kNoLock);
+        if (version >= 3)
+        {
+            const int count = (int) (uint16_t) in.readShort();
+            for (int c = 0; c < count; ++c)
+            {
+                const int si = (uint8_t) in.readByte(), kk = (uint8_t) in.readByte(); const uint8_t v = (uint8_t) in.readByte();
+                if (si < kMaxSteps && kk < kLockKnobs) p.locks[(size_t) si][(size_t) kk] = v;
+            }
+        }
     }
     for (int i = 0; i < (version == 1 ? 2 : kSongs); ++i)   // version 1 had two chains: they become songs A1 and A2
     {

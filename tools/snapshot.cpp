@@ -26,5 +26,25 @@ int main (int argc, char** argv)
         if (auto* b = dynamic_cast<PanelKey*> (c))
             if (b->getName() == "4") { b->triggerClick(); break; }
     save ("panel_sound.png");
+    // LOCK mode on A-01: a BD on every 4th step, BD TUNE locked on four steps
+    juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi;
+    auto block = [&] { for (int i = 0; i < 3; ++i) { buf.clear(); proc.processBlock (buf, midi); } };
+    proc.params.getParameter ("editSound")->setValueNotifyingHost (0.0f);
+    proc.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f); block();
+    for (int st = 0; st < 16; ++st) { if (st % 4 == 0) { proc.pressKey (8); block(); } proc.pressKey (kpr77::KeyStepUp); block(); }
+    proc.pressKey (kpr77::KeyFunc); block(); proc.pressKey (8); block();
+    const int vals[4] { 60, 140, 200, 254 };
+    for (int st = 0; st < 16; ++st)
+    {
+        if (st % 4 == 0) { proc.pressKey (kpr77::KeySetLock + (0 << 8) + vals[st / 4]); block(); }
+        proc.pressKey (kpr77::KeyStepUp); block();
+    }
+    for (int st = 0; st < 12; ++st) { proc.pressKey (kpr77::KeyStepUp); block(); }   // cursor on step 13 (locked)
+    pump();
+    for (auto* c : ed->getChildren())   // key 9 = BD page
+        if (auto* b = dynamic_cast<PanelKey*> (c))
+            if (b->getName() == "9") { b->triggerClick(); break; }
+    pump(); block(); pump(); block();
+    save ("panel_lock.png");
     return 0;
 }

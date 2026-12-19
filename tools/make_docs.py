@@ -84,6 +84,17 @@ doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, 
 if MAKE_MANUAL: doc.build(story, onFirstPage=page, onLaterPages=page)
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
+        chapter('Version 0.1.5',
+            Paragraph('- EDIT SOUND: with the switch on SOUND, keys 1-16 only choose the instrument and play its sound; they no longer change the pattern or write. '
+                      'The page you used last opens again with the song.<br/>'
+                      '- Knob values on the LCD in real units: tune in Hz, decays in ms or s (time to -40 dB), snappy, reverb and accent in dB, metal tune in semitones; '
+                      'the other knobs on a 0-10 scale. The values were measured through the sound engine.<br/>'
+                      '- Parameter locks: in WRITE mode press FUNC SET + 9 (LOCK). The sound page opens with PARAMETER LOCK, and the LCD bars show the locked values '
+                      'of a knob along the pattern (the shortest bar = no lock), with LOCK lit. Move to a step with STEP UP / STEP DOWN and turn a knob: '
+                      'that step plays with that value. A locked knob has an orange ring; double-click it to remove the lock. '
+                      'While the pattern runs, turning a knob locks the playing step. FUNC SET + 10 removes all the locks of the knob shown. '
+                      'FUNC SET + 9 again leaves LOCK mode.<br/>'
+                      '- Locks are saved with the song.', B)),
         chapter('Version 0.1.4',
             Paragraph('- Six songs: groups A, B, C x CHAIN I / CHAIN II (shown as A1, A2 ... C2 on the LCD), up to 64 bars each.<br/>'
                       '- Writing a song (WRITE mode): press A / B / C and CHAIN I or II, then for each bar choose the pattern (A / B / C + keys 1-16) and press CHAIN WRITE. '

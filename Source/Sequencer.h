@@ -13,12 +13,16 @@ namespace kpr77
 {
 constexpr int kSeqInstruments = 8;   // BD SD LT HT CP CH OH CY (same order as Voice)
 constexpr int kPatterns = 48, kChainLen = 64, kMaxSteps = 32, kSongs = 6;
+constexpr int kLockKnobs = 26;      // the sound knobs (Knob in KprEngine.h)
+constexpr uint8_t kNoLock = 255;    // lock values 0..254 = knob 0..1
 
 struct Pattern
 {
     uint8_t length = 16, res = 0;                // res: 0..3 = 4, 6, 8, 12 steps per beat
     std::array<uint32_t, kSeqInstruments> inst {};
     uint32_t accent = 0;
+    std::array<std::array<uint8_t, kLockKnobs>, kMaxSteps> locks;   // parameter locks per step
+    Pattern() { for (auto& st : locks) st.fill (kNoLock); }
 };
 
 struct Chain   // a song
@@ -37,7 +41,9 @@ enum Key : int
     KeyNum1 = 0,            // 0..15: keys 1-16
     KeyFunc = 16, KeyA, KeyB, KeyC, KeyChain1, KeyChain2, KeyBasic, KeyChainWrite, KeyStepDown, KeyStepUp, KeyDC, KeyDS, KeyStart,
     kNumKeys,
-    KeyAudition = 100       // 100 + voice: play the sound only (EDIT SOUND)
+    KeyAudition = 100,      // 100 + voice: play the sound only (EDIT SOUND)
+    KeySetLock = 0x10000,   // + knob << 8 + value (0..254, 255 = remove): lock a knob on the step
+    KeyViewLock = 0x20000   // + knob: the LCD shows that knob's locks
 };
 
 // what the panel shows (copied out under a lock)
@@ -49,13 +55,18 @@ struct SeqDisplay
     bool write = false, chain = false, cmbn = false, accentArmed = false, funcArmed = false, eraseArmed = false,
          basicArmed = false, barSelect = false, running = false, basicView = true;
     int keyVoice = -1;       // the voice a key press just chose (EDIT SOUND follows it)
+    bool lockMode = false;   // parameter locks: the bars show the lock values of lockKnob
+    int lockKnob = 0, lockStep = -1;
+    std::array<float, kMaxSteps> lane {};            // < 0 = no lock
+    std::array<uint8_t, kLockKnobs> stepLocks {};    // the locks of lockStep (the cursor, or the playing step)
 };
 
 class Sequencer
 {
 public:
-    static constexpr int kMaxEvents = 256;
-    struct Event { int offset; int voice; bool accent; };
+    static constexpr int kMaxEvents = 1024;
+    // a hit, or (knob >= 0) a parameter lock for the hits that follow at the same offset
+    struct Event { int offset; int voice; bool accent; int knob = -1; float value = 0; };
 
     void setSampleRate (double sr) { sampleRate = sr; }
     void key (int k, bool writeMode, std::array<Event, kMaxEvents>& ev, int& nev);
@@ -95,6 +106,7 @@ private:
     int viewVoice = -1;              // -1 = BASIC VIEW (all instruments)
     int cursor = 0;
     bool accentArmed = false, funcArmed = false, eraseArmed = false, basicArmed = false, barSelArmed = false, finalArmed = false;
+    bool lockMode = false; int lockKnob = 0;
     int barDigits = 1;
     int keyVoice = -1;
     int flamPending[2] = { -1, -1 };  // samples to the second tom hit (LT, HT)

@@ -123,6 +123,35 @@ int main()
     kpr77::SeqDisplay f; r.getDisplay (f);
     std::printf ("restored song: [%s] [%s]\n", f.line1, f.line2);
     CHECK (std::string (f.line2).find ("3 BAR") != std::string::npos, "restored song bars");
+    // parameter locks: WRITE, basic A-01, FUNC + 9 = LOCK, lock BD TUNE on the cursor step (0) to the top
+    r.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f);
+    auto rkey = [&] (int k) { r.pressKey (k); for (int i = 0; i < 4; ++i) { buf.clear(); r.processBlock (buf, midi); } };
+    rkey (kpr77::KeyBasic); rkey (kpr77::KeyBasic);
+    rkey (kpr77::KeyA); rkey (kpr77::KeyFunc); rkey (8);
+    rkey (kpr77::KeySetLock + (0 << 8) + 254);
+    r.getDisplay (f);
+    std::printf ("lock: [%s] [%s] mode %d knob %d lane0 %.2f lane1 %.2f\n", f.line1, f.line2, (int) f.lockMode, f.lockKnob, f.lane[0], f.lane[1]);
+    CHECK (f.lockMode && f.lane[0] > 0.99f && f.lane[1] < 0, "lock written");
+    // the locked hit sounds higher: render one BD hit from step 0 and compare zero crossings with an unlocked one
+    auto bdCrossings = [&] (Diode77Processor& pr)
+    {
+        pr.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f);
+        pr.pressKey (kpr77::KeyStart);
+        int zc = 0; float prev = 0;
+        for (int i = 0; i < (int) (0.2 * sr / bs); ++i)
+        {
+            buf.clear(); pr.processBlock (buf, midi);
+            for (int j = 0; j < bs; ++j) { const float x = buf.getSample (0, j); if ((x > 0) != (prev > 0)) ++zc; prev = x; }
+        }
+        pr.pressKey (kpr77::KeyStart); buf.clear(); pr.processBlock (buf, midi);
+        return zc;
+    };
+    const int zLocked = bdCrossings (r);
+    r.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f);
+    rkey (kpr77::KeySetLock + (0 << 8) + 255);   // remove
+    const int zFree = bdCrossings (r);
+    std::printf ("BD zero crossings in 0.2 s: locked %d, free %d\n", zLocked, zFree);
+    CHECK (zLocked > zFree + 4, "the lock raises the BD pitch");
     std::printf (fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails;
 }

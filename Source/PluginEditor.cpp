@@ -85,6 +85,11 @@ void KnobSlider::paint (juce::Graphics& g)
     g.setOpacity (1.0f);
     g.drawImageTransformed (img.knob, juce::AffineTransform::translation (-img.knob.getWidth() * 0.5f, -img.knob.getHeight() * 0.5f)
                                           .rotated (angle).scaled (s).translated (c.x, c.y), false);
+    if (locked)   // LOCK mode: this step has a lock on the knob
+    {
+        g.setColour (kOrange);
+        g.drawEllipse (c.x - d * 0.5f + 2.0f, c.y - d * 0.5f + 2.0f, d - 4.0f, d - 4.0f, juce::jmax (2.0f, d * 0.035f));
+    }
 }
 
 void FaderSlider::paint (juce::Graphics& g)
@@ -256,6 +261,21 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
         soundAtts.push_back (std::make_unique<SliderAtt> (prm, Diode77Processor::knobId (k), *s));
         soundKnobs.push_back (std::move (s));
     }
+    for (int k = 0; k < kpr77::kNumKnobs; ++k)
+    {
+        auto s = std::make_unique<KnobSlider> (img);
+        s->setRange (0.0, 1.0);
+        s->onValueChange = [this, k]
+        {
+            if (updatingLocks) return;
+            const int v = juce::roundToInt (lockKnobs[(size_t) k]->getValue() * 254.0);
+            proc.pressKey (kpr77::KeySetLock + (k << 8) + v);
+            touchedKnob = k; touchTimer = 45;
+        };
+        s->onDoubleClick = [this, k] { proc.pressKey (kpr77::KeySetLock + (k << 8) + kpr77::kNoLock); touchedKnob = k; touchTimer = 45; };
+        addChildComponent (*s);
+        lockKnobs.push_back (std::move (s));
+    }
     touchedKnob = -1; touchTimer = 0;   // the attachments set the values above; nothing was touched yet
 
     addAndMakeVisible (modeSwitch); addAndMakeVisible (editSwitch); addAndMakeVisible (lightButton);
@@ -302,7 +322,12 @@ void Diode77Editor::showPage()
     for (auto& f : faders) f->setVisible (! sound);
     const auto mine = knobsOf (soundPage);
     for (int k = 0; k < kpr77::kNumKnobs; ++k)
-        soundKnobs[(size_t) k]->setVisible (sound && std::find (mine.begin(), mine.end(), k) != mine.end());
+    {
+        const bool onPage = sound && std::find (mine.begin(), mine.end(), k) != mine.end();
+        soundKnobs[(size_t) k]->setVisible (onPage && ! lockShown);
+        lockKnobs[(size_t) k]->setVisible (onPage && lockShown);
+    }
+    if (lockShown) proc.pressKey (kpr77::KeyViewLock + mine.front());   // the LCD shows this page's first knob
     resized();
     repaint();
 }
@@ -344,17 +369,50 @@ void Diode77Editor::timerCallback()
     latch (kpr77::KeyBasic, d.basicArmed);
     latch (kpr77::KeyDC, d.barSelect);
 
+    // LOCK mode: the knobs show and edit the locks of the cursor step (or the playing step)
+    if (d.lockMode != lockShown)
+    {
+        lockShown = d.lockMode;
+        if (lockShown && ! editSwitch.getToggleState())
+            if (auto* p = proc.params.getParameter ("editSound")) p->setValueNotifyingHost (1.0f);
+        showPage();
+    }
+    if (lockShown)
+    {
+        const juce::ScopedValueSetter<bool> svs (updatingLocks, true);
+        for (int k : knobsOf (soundPage))
+        {
+            auto& kn = *lockKnobs[(size_t) k];
+            const uint8_t lv = d.lockStep >= 0 ? d.stepLocks[(size_t) k] : kpr77::kNoLock;
+            const bool isLocked = lv != kpr77::kNoLock;
+            if (! kn.isMouseButtonDown())
+                kn.setValue (isLocked ? lv / 254.0 : soundKnobs[(size_t) k]->getValue(), juce::dontSendNotification);
+            if (kn.locked != isLocked) { kn.locked = isLocked; kn.repaint(); }
+        }
+    }
+
     blink = (blink + 1) % 16;
     LcdState s = lcd.getState();
     s.light = lightButton.getToggleState();
     s.blinkOn = blink < 10;
     s.length = d.length; s.hits = d.hits; s.cursor = d.cursor; s.playStep = d.playStep;
-    s.annunciators = (d.write ? LcdState::Write : 0) | (d.chain ? LcdState::Chain : 0) | (d.cmbn ? LcdState::Cmbn : 0) | (d.accentArmed ? LcdState::Accent : 0);
+    s.valueMode = d.lockMode;
+    for (int i = 0; i < 32; ++i) s.values[(size_t) i] = d.lane[(size_t) i];
+    if (d.lockMode) s.playStep = -1;   // the cursor follows the playing step instead
+    s.annunciators = (d.write ? LcdState::Write : 0) | (d.chain ? LcdState::Chain : 0) | (d.cmbn ? LcdState::Cmbn : 0) | (d.lockMode ? LcdState::Lock : 0) | (d.accentArmed ? LcdState::Accent : 0);
     if (touchTimer > 0 && touchedKnob >= 0)
     {
         --touchTimer;
         s.line1 = kKnobShort[touchedKnob];
-        s.line2 = knobText (touchedKnob, (float) soundKnobs[(size_t) touchedKnob]->getValue());
+        const auto& src = lockShown ? lockKnobs : soundKnobs;
+        s.line2 = knobText (touchedKnob, (float) src[(size_t) touchedKnob]->getValue());
+        if (lockShown && d.lockStep >= 0 && d.stepLocks[(size_t) touchedKnob] == kpr77::kNoLock) s.line2 = "NO LCK";
+    }
+    else if (lockShown && d.lockStep >= 0)   // LOCK mode: the step and its lock on the knob the bars show
+    {
+        s.line1 = "STEP" + juce::String (d.lockStep + 1);
+        const uint8_t lv = d.stepLocks[(size_t) d.lockKnob];
+        s.line2 = lv == kpr77::kNoLock ? juce::String ("NO LCK") : knobText (d.lockKnob, lv / 254.0f);
     }
     else if (editSwitch.getToggleState() && ! d.running) { s.line1 = "SOUND"; s.line2 = kPageName[soundPage]; }
     else { s.line1 = d.line1; s.line2 = d.line2; }
@@ -386,10 +444,10 @@ void Diode77Editor::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff101012)); g.drawRoundedRectangle (area.reduced (4 * k), 6 * k, 2 * k);
         g.setColour (kGold);
         g.setFont (juce::FontOptions (img.inter).withHeight (24 * k));
-        g.drawText (juce::String ("EDIT SOUND  -  ") + kPageName[soundPage], area.withHeight (44 * k).reduced (18 * k, 0), juce::Justification::centredLeft);
+        g.drawText (juce::String (lockShown ? "PARAMETER LOCK  -  " : "EDIT SOUND  -  ") + kPageName[soundPage], area.withHeight (44 * k).reduced (18 * k, 0), juce::Justification::centredLeft);
         g.setColour (juce::Colour (0xff9a968c));
         g.setFont (juce::FontOptions (img.inter).withHeight (15 * k));
-        g.drawText ("PRESS AN INSTRUMENT KEY TO CHOOSE IT", area.withTrimmedTop (area.getHeight() - 34 * k).reduced (18 * k, 0), juce::Justification::centredLeft);
+        g.drawText (lockShown ? "STEP UP / DOWN: STEP    TURN: LOCK    DOUBLE-CLICK: REMOVE" : "PRESS AN INSTRUMENT KEY TO CHOOSE IT", area.withTrimmedTop (area.getHeight() - 34 * k).reduced (18 * k, 0), juce::Justification::centredLeft);
         g.setColour (kCream);
         g.setFont (juce::FontOptions (img.inter).withHeight (16 * k));
         for (int kn : knobsOf (soundPage))
@@ -427,7 +485,10 @@ void Diode77Editor::resized()
     }
     const auto mine = knobsOf (soundPage);
     for (size_t i = 0; i < mine.size(); ++i)
+    {
         soundKnobs[(size_t) mine[i]]->setBounds (at (kFaderAreaX + 110 + (float) i * 180, kFaderAreaY + 130, 112, 112));
+        lockKnobs[(size_t) mine[i]]->setBounds (soundKnobs[(size_t) mine[i]]->getBounds());
+    }
     modeSwitch.setBounds (at (kModeSwitch.x, kModeSwitch.y, 100, 30));
     editSwitch.setBounds (at (kEditSwitch.x, kEditSwitch.y, 100, 30));
     lightButton.setBounds (at (kLightButton.x, kLightButton.y, kLightW, kLightH));

@@ -72,6 +72,10 @@ private:
     std::array<kpr77::Sequencer::Event, kpr77::Sequencer::kMaxEvents> events {};
     std::atomic<float>* modeParam = nullptr;
     std::atomic<float>* tempoParam = nullptr;
+    // parameter locks in force: the value a knob plays with until its instrument's next hit (< 0 = the knob's own)
+    std::array<float, kpr77::kNumKnobs> activeLock {}, pendingLock {};
+    std::array<bool, kpr77::kNumKnobs> pendingSet {};
+    kpr77::Params current;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
     void pullParams();

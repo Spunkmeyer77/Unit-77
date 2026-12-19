@@ -115,7 +115,7 @@ void Lcd::paint (juce::Graphics& g)
         if (state.valueMode)
         {
             const float v = state.values[(size_t) i];
-            top = v < 0 ? ybar + 6 : ybar + 18 - (6 + 38 * juce::jlimit (0.0f, 1.0f, v));
+            top = v < 0 ? ybar + 12 : ybar + 18 - (12 + 32 * juce::jlimit (0.0f, 1.0f, v));   // no lock: the shortest bar
         }
         else
             top = ((state.hits >> i) & 1u) ? ybar - 26 : ybar - 6;

@@ -23,6 +23,9 @@ class KnobSlider : public juce::Slider
 public:
     explicit KnobSlider (const PanelImages& im) : img (im) { setSliderStyle (RotaryVerticalDrag); setTextBoxStyle (NoTextBox, true, 0, 0); }
     void paint (juce::Graphics&) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override { if (onDoubleClick) onDoubleClick(); else juce::Slider::mouseDoubleClick (e); }
+    std::function<void()> onDoubleClick;   // LOCK mode: removes the step's lock
+    bool locked = false;                   // LOCK mode: this step has a lock on the knob (orange ring)
 private:
     const PanelImages& img;
 };
@@ -108,6 +111,8 @@ private:
     std::array<std::unique_ptr<SliderAtt>, kpr77::kNumFaders> faderAtts;
     std::vector<std::unique_ptr<KnobSlider>> soundKnobs;            // one per sound parameter
     std::vector<std::unique_ptr<SliderAtt>> soundAtts;
+    std::vector<std::unique_ptr<KnobSlider>> lockKnobs;             // LOCK mode: the same knobs, editing the step's locks
+    bool lockShown = false, updatingLocks = false;
     SlideSwitch modeSwitch, editSwitch;
     std::unique_ptr<ButtonAtt> modeAtt, editAtt, lightAtt;
     LightButton lightButton;
