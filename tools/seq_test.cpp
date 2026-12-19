@@ -69,9 +69,60 @@ int main()
     std::printf ("restored: len %d hits %08x\n", e.length, e.hits);
     CHECK (e.length == 8, "restored length %d", e.length);
 
-    // chain: B-01 empty; chain I = A-01, A-01
-    key (kpr77::KeyChain1); key (kpr77::KeyChainWrite); key (kpr77::KeyChainWrite);
-    show();
+    // patterns for songs: A-02 = one BD on step 0 (16 steps), A-03 = one SD on step 0
+    p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f); run (0.05);
+    p.pressKey (kpr77::KeyBasic); run (0.02); p.pressKey (kpr77::KeyBasic); run (0.02);   // back to single patterns
+    p.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f); run (0.05);
+    key (1);                                                       // PLAY: select A-02
+    p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f); run (0.05);
+    key (kpr77::KeyStepUp); for (int i = 0; i < 15; ++i) key (kpr77::KeyStepUp);   // cursor back to 0
+    key (8);                                                       // BD at step 0 of A-02
+    p.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f); run (0.05);
+    key (2);
+    p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f); run (0.05);
+    key (10);                                                      // SD at step 0 of A-03
+    d = show();
+    // CMBN in PLAY: BASIC + 2 + 3 -> loops A-02, A-03: 4 bars = 8 s -> 2 BD, 2 SD
+    p.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f); run (0.05);
+    key (kpr77::KeyBasic); key (1); key (2);
+    d = show();
+    CHECK (d.cmbn, "CMBN flag");
+    int bdA = hits (0), sdA = hits (1);
+    p.pressKey (kpr77::KeyStart); run (8.0 - 0.01); p.pressKey (kpr77::KeyStart); run (0.05);
+    CHECK (hits (0) - bdA == 2 && hits (1) - sdA == 2, "CMBN: BD %d SD %d", hits (0) - bdA, hits (1) - sdA);
+
+    // song A1: A-02, A-03, A-02 with repeat bars 2-2 x2, Fine
+    p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f); run (0.05);
+    key (kpr77::KeyChain1);
+    key (1); key (kpr77::KeyChainWrite);      // bar 1 A-02
+    key (2); key (kpr77::KeyChainWrite);      // bar 2 A-03
+    key (kpr77::KeyFunc); key (15); key (1); key (kpr77::KeyChainWrite);   // last bar A-02
+    d = show();
+    // repeat start/end at bar 2 (BAR SELECT: D.C., key 2, D.C.)
+    key (kpr77::KeyDC); key (1); key (kpr77::KeyDC);
+    key (kpr77::KeyFunc); key (13);           // ||:
+    key (kpr77::KeyFunc); key (14);           // :||
+    key (kpr77::KeyFunc); key (1);            // x2
+    p.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f); run (0.05);
+    key (kpr77::KeyDC); key (0); key (kpr77::KeyDC);   // start at bar 1
+    key (kpr77::KeyFunc); key (15);           // Fine
+    d = show();
+    // expected: bar1 BD, bar2 SD, bar2 SD, bar2 SD, bar3 BD -> 5 bars (10 s), then stops: BD 2, SD 3
+    bdA = hits (0); sdA = hits (1);
+    p.pressKey (kpr77::KeyStart); run (14.0);
+    d = show();
+    CHECK (hits (0) - bdA == 2 && hits (1) - sdA == 3, "song: BD %d SD %d", hits (0) - bdA, hits (1) - sdA);
+    CHECK (! d.running, "Fine stops the song");
+    // save / load keeps the song
+    juce::MemoryBlock st2; p.getStateInformation (st2);
+    Diode77Processor r; r.setPlayConfigDetails (0, 2, sr, bs); r.prepareToPlay (sr, bs);
+    r.setStateInformation (st2.getData(), (int) st2.getSize());
+    r.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f);
+    r.processBlock (buf, midi);
+    r.pressKey (kpr77::KeyChain1); r.processBlock (buf, midi);
+    kpr77::SeqDisplay f; r.getDisplay (f);
+    std::printf ("restored song: [%s] [%s]\n", f.line1, f.line2);
+    CHECK (std::string (f.line2).find ("3 BAR") != std::string::npos, "restored song bars");
     std::printf (fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails;
 }

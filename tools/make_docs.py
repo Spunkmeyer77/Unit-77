@@ -84,6 +84,19 @@ doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, 
 if MAKE_MANUAL: doc.build(story, onFirstPage=page, onLaterPages=page)
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
+        chapter('Version 0.1.4',
+            Paragraph('- Six songs: groups A, B, C x CHAIN I / CHAIN II (shown as A1, A2 ... C2 on the LCD), up to 64 bars each.<br/>'
+                      '- Writing a song (WRITE mode): press A / B / C and CHAIN I or II, then for each bar choose the pattern (A / B / C + keys 1-16) and press CHAIN WRITE. '
+                      'For the last bar press FUNC SET + 16 (Fine/D.S.) first. STEP DOWN removes the last bar.<br/>'
+                      '- Repeat section: BAR SELECT (press D.C., type the bar with keys 1-10, press D.C. again), then FUNC SET + 14 (||:) for the start bar, '
+                      'the same for the end bar with FUNC SET + 15 (:||), and FUNC SET + 1-9 for the number of repeats.<br/>'
+                      '- Playing a song (PLAY mode): A / B / C + CHAIN I or II, START/STOP. FUNC SET + 16 chooses the end: Fine (plays once and stops) or D.S. (goes back to the repeat start, or the beginning). '
+                      'BAR SELECT chooses the starting bar. Keys 14 / 15 / 16 show the repeat start, the repeat end and the last bar.<br/>'
+                      '- D.C. while playing: a pattern restarts; a combination goes back to its first pattern; a song goes back to the beginning after the current bar.<br/>'
+                      '- D.S. while playing: a combination jumps to its next pattern; a song jumps to the repeat start after the current bar.<br/>'
+                      '- CMBN (PLAY mode): press BASIC, then two keys 1-16: the patterns from the first to the second loop in turn. CMBN shows on the LCD.<br/>'
+                      '- WRITE mode: BASIC + an instrument key shows only that instrument on the LCD; BASIC alone shows all of them.<br/>'
+                      '- Chains from 0.1.3 open as songs A1 and A2.', B)),
         chapter('Version 0.1.3',
             Paragraph('- The sequencer: 48 patterns (groups A, B, C, keys 1-16), up to 32 steps each, shown on the LCD.<br/>'
                       '- PLAY mode: keys 1-16 and A / B / C choose the pattern; while running, the new pattern starts when the current one ends.<br/>'

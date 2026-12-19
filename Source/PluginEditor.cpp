@@ -305,13 +305,15 @@ void Diode77Editor::timerCallback()
     latch (kpr77::KeyFunc, d.funcArmed);
     latch (kpr77::KeyChainWrite, d.eraseArmed);
     latch (kpr77::KeyStart, d.running);
+    latch (kpr77::KeyBasic, d.basicArmed);
+    latch (kpr77::KeyDC, d.barSelect);
 
     blink = (blink + 1) % 16;
     LcdState s = lcd.getState();
     s.light = lightButton.getToggleState();
     s.blinkOn = blink < 10;
     s.length = d.length; s.hits = d.hits; s.cursor = d.cursor; s.playStep = d.playStep;
-    s.annunciators = (d.write ? LcdState::Write : 0) | (d.chain ? LcdState::Chain : 0) | (d.accentArmed ? LcdState::Accent : 0);
+    s.annunciators = (d.write ? LcdState::Write : 0) | (d.chain ? LcdState::Chain : 0) | (d.cmbn ? LcdState::Cmbn : 0) | (d.accentArmed ? LcdState::Accent : 0);
     if (touchTimer > 0 && touchedKnob >= 0)
     {
         --touchTimer;
