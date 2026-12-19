@@ -70,8 +70,8 @@ for i,x in enumerate(top_x):
 legend=['ACCENT','CYM / CLPS','OPEN HH','HIGH TOM']; legend2=['BASS DRUM','SNARE DRUM','CLOSED HH','LOW TOM']
 for k in range(4):
     cx=(top_x[2*k]+top_x[2*k+1])/2
-    d.rectangle([cx-120,678,cx+120,696],fill=(214,208,190,255)); text(legend[k],cx,687,F(15),fill=(30,90,60,255))
-    d.rectangle([cx-120,704,cx+120,722],fill=(214,208,190,255)); text(legend2[k],cx,713,F(15),fill=(30,90,60,255))
+    d.rectangle([cx-120,688,cx+120,704],fill=(214,208,190,255)); text(legend[k],cx,696,F(14),fill=(30,90,60,255))
+    d.rectangle([cx-120,712,cx+120,728],fill=(214,208,190,255)); text(legend2[k],cx,720,F(14),fill=(30,90,60,255))
 for (x,y),s in zip(right_top,['','A','B','C','CHAIN\nI','CHAIN\nII','BASIC']):
     d.multiline_text((x,y-4),s,font=F(30 if len(s)==1 else 17),fill=(40,40,40,255),anchor='mm',align='center')
 for (x,y),s in zip(right_bot,['CHAIN\nWRITE','STEP\nDOWN','STEP\nUP','','','START/\nSTOP']):
