@@ -72,6 +72,8 @@ struct Engine::VoiceState
     double hostAge = 1e9;
     float level = 1;           // accent/level scale applied after the circuit (metronome, clap tail)
     double burstSq = 0; int burstN = 0;   // clap: the burst's level over its first 60 ms
+    double peak = 0, ms = 0, fade = 1;     // end-of-hit detection and fade-out
+    bool fading = false;
     bool running = false;
 };
 
@@ -185,6 +187,7 @@ void Engine::trigger (Voice v, bool accent)
     s.hitAmp = s.trigAmp * acc;
     s.level = (float) acc;
     s.age = 0; s.hostAge = 0; s.burstSq = 0; s.burstN = 0;
+    s.peak = 0; s.ms = 0; s.fade = 1; s.fading = false;
     s.running = true;
     if (v == SD)   // snappy: the noise reaching Q21
         s.noiseRms = 0.07 * span (applied.knob[SdSnappy], 4.0);
@@ -278,9 +281,10 @@ void Engine::runVoice (VoiceState& s, float* out, int n)
     }
     else if (s.id == CY)
     {
-        // the cymbal: the circuit's tone under the KPR-77's measured decay (hit 105 ms + ring 1.1 s)
-        const double th = 0.1051 * span (applied.knob[CyHitDecay], 3.0);
-        const double tr = 1.1069 * span (applied.knob[CyRingDecay], 3.0);
+        // the cymbal: the circuit's tone under a two-part decay, hit 77 ms + ring 0.68 s at the knobs' centre
+        // (the KPR-77 recording measured 105 ms + 1.1 s; the centre was set shorter by ear in v0.1.1)
+        const double th = 0.0769 * span (applied.knob[CyHitDecay], 3.0);
+        const double tr = 0.675 * span (applied.knob[CyRingDecay], 3.0);
         for (int i = 0; i < n; ++i, s.hostAge += hostDt)
         {
             const double t = s.hostAge;
@@ -292,8 +296,23 @@ void Engine::runVoice (VoiceState& s, float* out, int n)
     else
         s.hostAge += n * hostDt;
 
-    if (s.age > s.activeFor + (s.id == CY ? 3.0 * (span (applied.knob[CyRingDecay], 3.0) - 1.0) : 0.0))
-        s.running = false;
+    // end of the hit: once its level has fallen far below its peak (the hats' closed gate still leaks a
+    // little metal, about 54 dB down), fade out over 30 ms and stop the voice, so nothing hangs on and
+    // nothing is cut off abruptly. The time limit is only a safety net, and fades too.
+    const double floorDb = (s.id == CH ? -46.0 : -60.0);
+    const double thr = std::pow (10.0, floorDb / 20.0);
+    const double fadeStep = 1.0 / (0.03 * hostRate);
+    const double limit = s.activeFor + (s.id == CY ? 6.0 * span (applied.knob[CyRingDecay], 3.0) : 2.0);
+    for (int i = 0; i < n; ++i)
+    {
+        const double x = out[i];
+        s.ms += 0.002 * (x * x - s.ms);                    // ~10 ms mean square
+        const double rms = std::sqrt (s.ms);
+        if (s.hostAge - (n - i) / hostRate < 0.03) s.peak = std::max (s.peak, rms);   // the hit's peak
+        else if (! s.fading && (rms < s.peak * thr || s.age > limit)) s.fading = true;
+        if (s.fading) { s.fade = std::max (0.0, s.fade - fadeStep); out[i] = (float) (x * s.fade); }
+    }
+    if (s.fading && s.fade <= 0.0) s.running = false;
 }
 
 void Engine::render (float* mix, float* const* outs, int n)

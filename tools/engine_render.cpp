@@ -21,7 +21,7 @@ int main (int argc, char** argv)
     const std::string dir = argc > 1 ? argv[1] : ".";
     const int rate = argc > 2 ? std::atoi (argv[2]) : 44100;
     const char* names[] = { "BD", "SD", "LT", "HT", "CP", "CH", "OH", "CY", "MT" };
-    const double len[] = { 0.8, 0.5, 0.8, 0.8, 0.8, 0.7, 1.2, 1.5, 0.2 };
+    const double len[] = { 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 3.0, 4.0, 0.3 };
     for (int v = 0; v < kpr77::kNumVoices; ++v)
     {
         kpr77::Engine e; e.prepare (rate);

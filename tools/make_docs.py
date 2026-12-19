@@ -82,6 +82,10 @@ doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, 
 doc.build(story, onFirstPage=page, onLaterPages=page)
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
+        chapter('Version 0.1.1',
+            Paragraph('- Cymbal: shorter hit and ring by default (the knobs\' centre positions); the knobs still reach the longer original lengths.<br/>'
+                      '- Closed and open hi-hat: no faint metallic hum after the decay any more.<br/>'
+                      '- Every instrument now fades out smoothly at the end of its hit and then stops, instead of stopping abruptly.', B)),
         chapter('Version 0.1.0 - engine preview',
             Paragraph('First release, for listening to the sounds.', B),
             Paragraph('- The eight KPR-77 instruments (bass drum, snare drum, low and high tom, hand clap, closed and open hi-hat, cymbal) modelled on the original voice circuits '
