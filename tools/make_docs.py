@@ -84,6 +84,17 @@ doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, 
 if MAKE_MANUAL: doc.build(story, onFirstPage=page, onLaterPages=page)
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
+        chapter('Version 0.1.2',
+            Paragraph('- New photorealistic panel: knobs, faders, keys and switches like the original hardware, with Transistor Labs branding. The window can be resized.<br/>'
+                      '- Live LCD: step bars with printed step scales, a segment readout for the pattern, instrument and parameter values, and WRITE / LOCK / CHAIN / CMBN / ACC indicators.<br/>'
+                      '- LIGHT button: amber LCD backlight.<br/>'
+                      '- Two LEDs: one flashes with the tempo, the other lights in WRITE mode or when MIDI notes come in.<br/>'
+                      '- MODE switch (WRITE / PLAY) and TEMPO knob (used when the host is stopped).<br/>'
+                      '- EDIT SOUND switch: the fader area shows the sound knobs of the instrument chosen with its key; ACCENT keys show accent amount and metal tune.<br/>'
+                      '- The instrument keys play the sounds; ACCENT keys arm an accent.<br/>'
+                      '- The test pads and the CLAP + CYMBAL box are gone; clap + cymbal comes back as a function of the sequencer.<br/>'
+                      '- About window behind the logo, with links to the store and contact address.<br/>'
+                      '- The sequencer keys on the right are not active yet.', B)),
         chapter('Version 0.1.1',
             Paragraph('- Cymbal: shorter hit and ring by default (the knobs\' centre positions); the knobs still reach the longer original lengths.<br/>'
                       '- Closed and open hi-hat: no faint metallic hum after the decay any more.<br/>'
