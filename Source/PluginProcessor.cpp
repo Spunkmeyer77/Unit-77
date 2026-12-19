@@ -1,469 +1,158 @@
+// Diode 77 - Transistor Labs. See PluginProcessor.h.
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
-#include "MidiExport.h"
-
-using namespace tross110;
 
 namespace
 {
-using APF = juce::AudioParameterFloat;
-using APB = juce::AudioParameterBool;
+const char* const kKnobIds[kpr77::kNumKnobs] = {
+    "bdTune", "bdDecay", "bdAttack",
+    "sdTune", "sdDecay", "sdSnappy", "sdSnappyDecay",
+    "ltTune", "ltDecay", "ltBend",
+    "htTune", "htDecay", "htBend",
+    "cpTone", "cpDecay", "cpReverb", "cpReverbDecay",
+    "chDecay", "chTone",
+    "ohDecay", "ohTone",
+    "cyHitDecay", "cyRingDecay", "cyTone",
+    "accentAmount", "metalTune" };
+const char* const kKnobNames[kpr77::kNumKnobs] = {
+    "BD Tune", "BD Decay", "BD Attack",
+    "SD Tune", "SD Decay", "SD Snappy", "SD Snappy Decay",
+    "LT Tune", "LT Decay", "LT Bend",
+    "HT Tune", "HT Decay", "HT Bend",
+    "Clap Tone", "Clap Decay", "Clap Reverb", "Clap Reverb Decay",
+    "CH Decay", "CH Tone",
+    "OH Decay", "OH Tone",
+    "Cym Hit Decay", "Cym Ring Decay", "Cym Tone",
+    "Accent Amount", "Metal Tune" };
+const char* const kFaderIds[kpr77::kNumFaders] = { "lvlMetronome", "lvlAccent", "lvlBD", "lvlSD", "lvlHH", "lvlCymClp", "lvlTom" };
+const char* const kFaderNames[kpr77::kNumFaders] = { "Metronome", "Accent", "BD", "SD", "HH", "Cym/Clps", "Tom" };
 
-const char* kIds[kNumVoices]   = { "bd", "sd", "cp", "ch", "oh", "cy" };
-const char* kNames[kNumVoices] = { "BD", "SD", "CP", "CH", "OH", "CY" };
-
-std::unique_ptr<APF> param (juce::String id, juce::String name, float lo, float hi, float def,
-                            std::function<juce::String (float, int)> fmt)
+// MIDI note -> voice (General MIDI drum map), -1 = not mapped
+int noteToVoice (int n)
 {
-    return std::make_unique<APF> (juce::ParameterID { id, 1 }, name, juce::NormalisableRange<float> (lo, hi), def,
-                                  juce::AudioParameterFloatAttributes().withStringFromValueFunction (std::move (fmt)));
+    switch (n)
+    {
+        case 35: case 36:                     return kpr77::BD;
+        case 38: case 40:                     return kpr77::SD;
+        case 41: case 43: case 45:            return kpr77::LT;
+        case 47: case 48: case 50:            return kpr77::HT;
+        case 39:                              return kpr77::CP;
+        case 42: case 44:                     return kpr77::CH;
+        case 46:                              return kpr77::OH;
+        case 49: case 51: case 52: case 55: case 57: return kpr77::CY;
+        case 33: case 37:                     return kpr77::MT;
+        default:                              return -1;
+    }
 }
-auto semis   = [] (float v, int) { return juce::String (v, 1) + " st"; };
-auto percent = [] (float v, int) { return juce::String (v, std::abs (v - std::round (v)) < 0.05f ? 0 : 1) + " %"; };
-auto decibel = [] (float v, int) { return v <= -69.9f ? juce::String ("-inf dB") : juce::String (v, 1) + " dB"; };
-
-std::unique_ptr<APF> level (juce::String id, juce::String name, float def) { return param (id, name, -70.0f, 6.0f, def, decibel); }
-std::unique_ptr<APF> pct (juce::String id, juce::String name, float def)   { return param (id, name, 0.0f, 100.0f, def, percent); }
-std::unique_ptr<APB> onOff (juce::String id, juce::String name, bool def)  { return std::make_unique<APB> (juce::ParameterID { id, 1 }, name, def); }
-
-juce::StringArray slotNames() { juce::StringArray a; for (int i = 0; i < kNumSlots; ++i) a.add (slotName (i)); return a; }
-
-int wrapStep (juce::int64 x, int len) { return (int) (((x % len) + len) % len); }
 } // namespace
 
-// main stereo out + one mono out per drum (the standalone app keeps only the main out)
-juce::AudioProcessor::BusesProperties Tross110Processor::makeBuses()
-{
-    auto buses = BusesProperties().withOutput ("Main", juce::AudioChannelSet::stereo(), true);
-    if (juce::PluginHostType::getPluginLoadedAs() != juce::AudioProcessor::wrapperType_Standalone)
-        for (auto* name : kNames)
-            buses = buses.withOutput (name, juce::AudioChannelSet::mono(), true);
-    return buses;
-}
+const char* Diode77Processor::knobId (int k)    { return kKnobIds[k]; }
+const char* Diode77Processor::knobName (int k)  { return kKnobNames[k]; }
+const char* Diode77Processor::faderId (int f)   { return kFaderIds[f]; }
+const char* Diode77Processor::faderName (int f) { return kFaderNames[f]; }
 
-juce::AudioProcessorValueTreeState::ParameterLayout Tross110Processor::createLayout()
+juce::AudioProcessorValueTreeState::ParameterLayout Diode77Processor::layout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout l;
-    const SoundParams d;
-    for (int v = 0; v < kNumVoices; ++v)
-    {
-        const juce::String id = kIds[v], nm = kNames[v];
-        l.add (param (id + "_tune", nm + " Tune", -12.0f, 12.0f, d.tune[v], semis));
-        l.add (pct (id + "_decay", nm + " Decay", d.decay[v]));
-        l.add (level (id + "_lvl", nm + " Level", d.lvl[v]));
-        if (v == BD) l.add (pct ("bd_attack", "BD Attack", d.bdAttack));
-        if (v == SD) l.add (pct ("sd_snappy", "SD Snappy", d.sdSnappy));
-        if (v == CP) l.add (pct ("cp_tail", "CP Tail", d.cpTail));
-        if (v == CY) l.add (pct ("cy_tone", "CY Tone", d.cyTone));
-        l.add (onOff (id + "_mute", nm + " Mute", false));
-        l.add (onOff (id + "_solo", nm + " Solo", false));
-        l.add (onOff (id + "_out", nm + " Own Out", false));
-    }
-    l.add (pct ("accent", "Accent", d.accent));
-    l.add (pct ("acc_drive", "Accent Drive", d.accDrive));
-    l.add (pct ("acc_decay", "Accent Decay", d.accDecay));
-    {
-        juce::NormalisableRange<float> r (-70.0f, 6.0f);
-        r.setSkewForCentre (-14.0f);   // VOLUME 5 = -14 dB
-        l.add (std::make_unique<APF> (juce::ParameterID { "master", 1 }, "Volume", r, d.master,
-                                      juce::AudioParameterFloatAttributes().withStringFromValueFunction (decibel)));
-    }
-    l.add (std::make_unique<APF> (juce::ParameterID { "tempo", 1 }, "Tempo", juce::NormalisableRange<float> (40.0f, 250.0f, 0.1f), 120.0f,
-                                  juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return juce::String (v, 1) + " BPM"; })));
-    l.add (param ("balance", "Balance", -5.0f, 5.0f, 0.0f, [] (float v, int)
-    {
-        if (std::abs (v) < 0.05f) return juce::String ("Centre");
-        return juce::String (std::abs (v), 1) + (v < 0 ? " Drums" : " Metal");
-    }));
-    l.add (onOff ("power", "Power", true));
-    l.add (std::make_unique<APF> (juce::ParameterID { "swing", 1 }, "Swing", juce::NormalisableRange<float> (50.0f, 75.0f, 0.1f), 50.0f,
-                                  juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return juce::String (v, 1) + " %"; })));
-    l.add (onOff ("seqon", "Seq On", true));
-    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "seqlen", 1 }, "Seq Length", 1, 16, 16));
-    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "pattern", 1 }, "Pattern",
-                                                         slotNames(), 0));
-    l.add (onOff ("rec", "Record", false));
+    for (int f = 0; f < kpr77::kNumFaders; ++f)
+        l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { kFaderIds[f], 1 }, kFaderNames[f],
+                                                            juce::NormalisableRange<float> (0.0f, 1.0f), 0.8f));
+    for (int k = 0; k < kpr77::kNumKnobs; ++k)
+        l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { kKnobIds[k], 1 }, kKnobNames[k],
+                                                            juce::NormalisableRange<float> (0.0f, 1.0f), 0.5f));
+    l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "volume", 1 }, "Volume",
+                                                        juce::NormalisableRange<float> (0.0f, 1.0f), 0.8f));
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "clapAndCymbal", 1 }, "Clap + Cymbal", false));
     return l;
 }
 
-Tross110Processor::Tross110Processor()
-    : AudioProcessor (makeBuses()),
-      apvts (*this, nullptr, "TROSS110", createLayout())
+Diode77Processor::Diode77Processor()
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      params (*this, nullptr, "Diode77", layout())
 {
-    auto p = [this] (const juce::String& id) { return apvts.getRawParameterValue (id); };
-    for (int v = 0; v < kNumVoices; ++v)
-    {
-        const juce::String id = kIds[v];
-        raw.lvl[v] = p (id + "_lvl");   raw.tune[v] = p (id + "_tune"); raw.decay[v] = p (id + "_decay");
-        raw.mute[v] = p (id + "_mute"); raw.solo[v] = p (id + "_solo"); raw.ownOut[v] = p (id + "_out");
-    }
-    raw.bdAttack = p ("bd_attack"); raw.sdSnappy = p ("sd_snappy"); raw.cpTail = p ("cp_tail"); raw.cyTone = p ("cy_tone");
-    raw.accent = p ("accent"); raw.master = p ("master");
-    raw.seqOn = p ("seqon"); raw.seqLen = p ("seqlen"); raw.pattern = p ("pattern"); raw.rec = p ("rec");
-    raw.tempo = p ("tempo"); raw.balance = p ("balance"); raw.accDrive = p ("acc_drive"); raw.accDecay = p ("acc_decay"); raw.power = p ("power"); raw.swing = p ("swing");
+    for (int k = 0; k < kpr77::kNumKnobs; ++k) knobParams[(size_t) k] = params.getRawParameterValue (kKnobIds[k]);
+    for (int f = 0; f < kpr77::kNumFaders; ++f) faderParams[(size_t) f] = params.getRawParameterValue (kFaderIds[f]);
+    volumeParam = params.getRawParameterValue ("volume");
+    bothParam = params.getRawParameterValue ("clapAndCymbal");
 }
 
-bool Tross110Processor::isBusesLayoutSupported (const BusesLayout& layouts) const
+bool Diode77Processor::isBusesLayoutSupported (const BusesLayout& l) const
 {
-    const auto out = layouts.getMainOutputChannelSet();
-    if (out != juce::AudioChannelSet::stereo() && out != juce::AudioChannelSet::mono()) return false;
-    for (int b = 1; b < layouts.outputBuses.size(); ++b)   // each drum output: mono, or switched off by the host
-    {
-        const auto& set = layouts.outputBuses.getReference (b);
-        if (! set.isDisabled() && set != juce::AudioChannelSet::mono()) return false;
-    }
-    return layouts.inputBuses.isEmpty();
+    const auto out = l.getMainOutputChannelSet();
+    return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
 }
 
-void Tross110Processor::prepareToPlay (double sr, int)
+void Diode77Processor::prepareToPlay (double sampleRate, int)
 {
-    sampleRate = sr;
-    engine.prepare (sr);
-    wasPlaying = false;
-    playStep = -1;
-    lastPatternParam = (int) raw.pattern->load();
+    engine.prepare (sampleRate);
+    pullParams();
 }
 
-void Tross110Processor::pullParams()
+void Diode77Processor::pullParams()
 {
-    for (int v = 0; v < kNumVoices; ++v)
-    {
-        sound.lvl[v] = raw.lvl[v]->load();   sound.tune[v] = raw.tune[v]->load(); sound.decay[v] = raw.decay[v]->load();
-        sound.mute[v] = raw.mute[v]->load() > 0.5f; sound.solo[v] = raw.solo[v]->load() > 0.5f;
-        sound.ownOut[v] = raw.ownOut[v]->load() > 0.5f;
-    }
-    sound.bdAttack = raw.bdAttack->load(); sound.sdSnappy = raw.sdSnappy->load();
-    sound.cpTail = raw.cpTail->load();   sound.cyTone = raw.cyTone->load();
-    sound.accent = raw.accent->load();     sound.master = raw.master->load();
-    sound.accDrive = raw.accDrive->load(); sound.accDecay = raw.accDecay->load();
-    // BALANCE: left = drums (BD, SD, CP), right = metal (CH, OH, CY); the far side fades out at 5
-    const float bal = raw.balance->load();
-    const float drums = juce::jlimit (0.0f, 1.0f, (5.0f - bal) / 5.0f), metal = juce::jlimit (0.0f, 1.0f, (5.0f + bal) / 5.0f);
-    auto trim = [] (float& db, float g) { db = g <= 0.001f ? -70.0f : juce::jmax (-70.0f, db + 20.0f * std::log10 (g)); };
-    for (int v : { (int) BD, (int) SD, (int) CP }) trim (sound.lvl[v], drums);
-    for (int v : { (int) CH, (int) OH, (int) CY }) trim (sound.lvl[v], metal);
-    engine.setParams (sound);
+    kpr77::Params p;
+    for (int k = 0; k < kpr77::kNumKnobs; ++k) p.knob[(size_t) k] = knobParams[(size_t) k]->load();
+    for (int f = 0; f < kpr77::kNumFaders; ++f) p.fader[(size_t) f] = faderParams[(size_t) f]->load();
+    p.volume = volumeParam->load();
+    p.clapAndCymbal = bothParam->load() > 0.5f;
+    engine.setParams (p);
 }
 
-// the sequencer reached `step`: a queued pattern takes over on step 1, then the step plays
-// ---- pattern chain
-int Tross110Processor::chainSlotFor (long long absStep, int len) const
+void Diode77Processor::padHit (kpr77::Voice v, bool accent)
 {
-    const long long bar = absStep >= 0 ? absStep / len : -((-absStep + len - 1) / len);
-    if (mode.load() == PlaySong)   // the song only plays in PLAY SONG
-    {
-        const int n = chainLen.load();
-        return n > 0 ? chain[(int) (((bar % n) + n) % n)].load() : -1;
-    }
-    const int q = qcLen.load();    // otherwise a pattern chain, if there is one
-    return q > 0 ? qc[(int) (((bar % q) + q) % q)].load() : -1;
+    const int w = padWrite.load (std::memory_order_relaxed);
+    const int next = (w + 1) % kPadQueue;
+    if (next == padRead.load (std::memory_order_acquire)) return;   // full
+    padQueue[(size_t) w].store ((int) v | (accent ? 0x100 : 0), std::memory_order_relaxed);
+    padWrite.store (next, std::memory_order_release);
 }
 
-bool Tross110Processor::quickChainAdd (int slot)
-{
-    const int n = qcLen.load();
-    if (n >= kMaxQuickChain) return false;
-    qc[n] = juce::jlimit (0, kNumSlots - 1, slot);
-    qcLen = n + 1;
-    if (n == 0 && playStep.load() < 0) { currentSlot = slot; qcPos = 0; }
-    return true;
-}
-
-void Tross110Processor::quickChainClear() { qcLen = 0; qcPos = -1; }
-
-void Tross110Processor::setChain (const std::vector<int>& c)
-{
-    const int n = juce::jmin ((int) c.size(), kMaxChain);
-    chainLen = 0;                                   // the audio thread sees no chain while it's rewritten
-    for (int i = 0; i < n; ++i) chain[i] = juce::jlimit (0, kNumSlots - 1, c[(size_t) i]);
-    chainLen = n;
-    if (n == 0) chainPos = -1;
-    else if (playStep.load() < 0) { currentSlot = chain[0].load(); chainPos = 0; }   // stopped: show the first one
-    ++chainVersion;
-}
-
-void Tross110Processor::chainAppend (int slot)
-{
-    if (chainLen.load() >= kMaxChain) return;
-    auto c = getChain(); c.push_back (slot);
-    setChain (c);
-}
-
-void Tross110Processor::setMode (int m)
-{
-    m = juce::jlimit (0, kNumModes - 1, m);
-    mode = m;
-    if (auto* r = apvts.getParameter ("rec")) r->setValueNotifyingHost (m == WriteTap ? 1.0f : 0.0f);
-    if (m == PlaySong && chainLen.load() > 0 && playStep.load() < 0) { currentSlot = chain[0].load(); chainPos = 0; }
-}
-
-void Tross110Processor::chainClear()      { if (chainLen.load() > 0) setChain ({}); }
-void Tross110Processor::chainRemoveLast() { if (chainLen.load() > 0) { auto c = getChain(); c.pop_back(); setChain (c); } }
-
-void Tross110Processor::selectSlot (int slot)
-{
-    slot = juce::jlimit (0, kNumSlots - 1, slot);
-    if (playStep.load() >= 0) pendingSlot = (slot == currentSlot.load()) ? -1 : slot;   // playing: wait for step 1
-    else                      { pendingSlot = -1; currentSlot = slot; }
-}
-
-void Tross110Processor::doStep (int step, long long absStep, int len, bool seqOn)
-{
-    const int chained = chainSlotFor (absStep, len);
-    if (chained >= 0)   // a chain decides which pattern plays, from the song position
-    {
-        currentSlot = chained;
-        pendingSlot = -1;
-        const long long bar = absStep >= 0 ? absStep / len : -((-absStep + len - 1) / len);
-        if (mode.load() == PlaySong) { const int n = chainLen.load(); chainPos = (int) (((bar % n) + n) % n); }
-        else                         { const int q = qcLen.load(); qcPos = (int) (((bar % q) + q) % q); }
-    }
-    else if (step == 0 && pendingSlot.load() >= 0)
-    {
-        currentSlot = pendingSlot.load();
-        pendingSlot = -1;
-    }
-    const int slot = currentSlot.load();
-    uint16_t rows[kNumRows];
-    for (int r = 0; r < kNumRows; ++r) rows[r] = patterns.get (slot, r);
-    float locks[kNumVoices][kNumLockParams];
-    for (int v = 0; v < kNumVoices; ++v)
-        for (int q = 0; q < kNumLockParams; ++q) locks[v][q] = patterns.getLock (slot, v, q, step);
-    engine.sequencerStep (step, rows, seqOn, locks);
-    playStep = step;
-}
-
-// REC while playing: the hit goes into the nearest step; velocity above 100 also sets the accent
-void Tross110Processor::recordHit (int voice, int velocity, double sixteenthPos, int len)
-{
-    const int step = wrapStep ((juce::int64) std::floor (sixteenthPos + 0.5), len);
-    const int slot = currentSlot.load();
-    patterns.setCell (slot, voice + 1, step, true);
-    if (velocity > 100) patterns.setCell (slot, 0, step, true);
-}
-
-void Tross110Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+void Diode77Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
-    const int numSamples = buffer.getNumSamples();
     pullParams();
+    const int n = buffer.getNumSamples();
 
-    const bool seqOn = raw.seqOn->load() > 0.5f;
-    const bool recOn = raw.rec->load() > 0.5f;
-    const int  len   = juce::jlimit (1, kNumSteps, (int) raw.seqLen->load());
-
-    // ---- transport: the host when it plays, otherwise START/STOP on the TEMPO knob
-    bool playing = false;
-    double ppq = 0.0, bpm = 120.0;
-    bool hostRuns = false, hostBpm = false;
-    if (auto* ph = getPlayHead())
-        if (auto pos = ph->getPosition())
-        {
-            if (auto b = pos->getBpm()) { bpm = *b; hostBpm = ! isStandalone(); }
-            if (auto q = pos->getPpqPosition())
-            {
-                hostRuns = pos->getIsPlaying();
-                ppq = *q;
-            }
-        }
-    const bool powered = raw.power->load() > 0.5f;
-    if (! powered) internalPlay = false;
-    hostPlaying = hostRuns;
-    if (hostRuns)
+    // panel pads first, then the MIDI notes at their sample positions
+    for (int r = padRead.load (std::memory_order_relaxed); r != padWrite.load (std::memory_order_acquire); r = (r + 1) % kPadQueue)
     {
-        playing = true;
-        internalPlay = false;   // the host took over
-    }
-    else
-    {
-        if (! hostBpm) bpm = raw.tempo->load();   // in a DAW, START / STOP use the DAW's tempo
-        playing = internalPlay.load();
-        if (! playing) internalPpq = 0.0;
-        ppq = internalPpq;
-    }
-    bpm = juce::jlimit (20.0, 999.0, bpm);
-    currentBpm.store (bpm);
-    const double sixteenthsPerSample = bpm / 60.0 * 4.0 / sampleRate;
-    if (! hostRuns && playing) internalPpq += numSamples * sixteenthsPerSample / 4.0;
-
-    // ---- pattern selector: while playing, a new slot waits until the pattern is back at step 1
-    const int sel = (int) raw.pattern->load();
-    if (sel != lastPatternParam)
-    {
-        lastPatternParam = sel;
-        if (chainLen.load() > 0) {}   // a chain is running: it picks the patterns (a plain click ends it)
-        else if (playing) pendingSlot = (sel == currentSlot.load()) ? -1 : sel;
-        else         { pendingSlot = -1; currentSlot = sel; }
-    }
-    if (! playing)
-    {
-        if (pendingSlot.load() >= 0) { currentSlot = pendingSlot.load(); pendingSlot = -1; }
-        if (const int chained = chainSlotFor ((long long) std::floor (ppq * 4.0 + 1e-9), len); chained >= 0)
-        {
-            currentSlot = chained;   // stopped: show the chain step at the song position
-            const long long b = (long long) std::floor (ppq * 4.0 / len + 1e-9);
-            if (mode.load() == PlaySong) { const int n = chainLen.load(); if (n > 0) chainPos = (int) (((b % n) + n) % n); }
-            else                         { const int q = qcLen.load(); if (q > 0) qcPos = (int) (((b % q) + q) % q); }
-        }
-        wasPlaying = false;
-        playStep = -1;
+        const int e = padQueue[(size_t) r].load (std::memory_order_relaxed);
+        engine.trigger ((kpr77::Voice) (e & 0xff), (e & 0x100) != 0);
+        hitCount[(size_t) (e & 0xff)].fetch_add (1);
+        padRead.store ((r + 1) % kPadQueue, std::memory_order_release);
     }
 
-    buffer.clear();
-    if (! powered) { midi.clear(); return; }   // POWER off: silent
-    const int numCh = buffer.getNumChannels();
-    auto* left  = buffer.getWritePointer (0);
-    auto* right = getBus (false, 0) != nullptr && getBus (false, 0)->getNumberOfChannels() > 1 && numCh > 1
-                    ? buffer.getWritePointer (1) : nullptr;
-    // the drum outputs that the host has switched on (nullptr = not there)
-    float* drumOut[kNumVoices] {};
-    for (int v = 0; v < kNumVoices; ++v)
-        if (auto* bus = getBus (false, v + 1))
-            if (bus->isEnabled() && bus->getNumberOfChannels() > 0)
-            {
-                const int ch = getChannelIndexInProcessBlockBuffer (false, v + 1, 0);
-                if (ch >= 0 && ch < numCh) drumOut[v] = buffer.getWritePointer (ch);
-            }
-    for (int v = 0; v < kNumVoices; ++v) engine.setOwnOut (v, sound.ownOut[v] && drumOut[v] != nullptr);
-    float drumSig[kNumVoices];
-    auto midiIt = midi.cbegin();
-    const double q0 = ppq * 4.0;   // position in 16ths at the block start
-    // SWING: the second 16th of every pair starts later (50 % = straight, 75 % = half a 16th late)
-    const double swingOff = (juce::jlimit (50.0f, 75.0f, raw.swing->load()) / 50.0 - 1.0);
-    auto stepAt = [swingOff] (double qq)
+    float* left = buffer.getWritePointer (0);
+    int pos = 0;
+    for (const auto m : midi)
     {
-        const double pair = std::floor (qq * 0.5 + 1e-12);
-        return (juce::int64) (2.0 * pair + ((qq - 2.0 * pair) >= 1.0 + swingOff - 1e-9 ? 1.0 : 0.0));
-    };
-
-    // clicks on the drum name strips since the last block: play at the block start, record if REC is on
-    for (int r = hitRead.load (std::memory_order_relaxed); r != hitWrite.load (std::memory_order_acquire); r = (r + 1) % kHitQueue)
-    {
-        const auto hit = hitQueue[r];
-        engine.trigger (hit.voice, hit.velocity);
-        if (playing && recOn) recordHit (hit.voice, hit.velocity, q0, len);
-        hitRead.store ((r + 1) % kHitQueue, std::memory_order_release);
+        const auto msg = m.getMessage();
+        if (! msg.isNoteOn()) continue;
+        const int v = noteToVoice (msg.getNoteNumber());
+        if (v < 0) continue;
+        const int at = juce::jlimit (0, n, m.samplePosition);
+        if (at > pos) { engine.render (left + pos, nullptr, at - pos); pos = at; }
+        engine.trigger ((kpr77::Voice) v, msg.getVelocity() >= 100);
+        hitCount[(size_t) v].fetch_add (1);
     }
-
-    for (int i = 0; i < numSamples; ++i)
-    {
-        const double q = q0 + i * sixteenthsPerSample;
-        if (playing)
-        {
-            const auto six = stepAt (q + 1e-9);
-            if (! wasPlaying)
-            {
-                // starting exactly on a 16th plays it; starting in between waits for the next one
-                lastSixteenth = (stepAt (q - sixteenthsPerSample + 1e-9) != six) ? six - 1 : six;
-                wasPlaying = true;
-            }
-            if (six != lastSixteenth)
-            {
-                lastSixteenth = six;
-                doStep (wrapStep (six, len), six, len, seqOn);
-            }
-        }
-
-        for (; midiIt != midi.cend() && (*midiIt).samplePosition <= i; ++midiIt)
-        {
-            const auto m = (*midiIt).getMessage();
-            if (! m.isNoteOn()) continue;
-            const int voice = noteToVoice (m.getNoteNumber());
-            if (voice < 0) continue;
-            engine.trigger (voice, m.getVelocity());
-            if (playing && recOn) recordHit (voice, m.getVelocity(), q, len);
-        }
-
-        const float s = engine.tick (drumSig);
-        left[i] = s;
-        if (right) right[i] = s;
-        for (int v = 0; v < kNumVoices; ++v)
-            if (drumOut[v] != nullptr) drumOut[v][i] = drumSig[v];
-    }
+    if (n > pos) engine.render (left + pos, nullptr, n - pos);
+    for (int ch = 1; ch < buffer.getNumChannels(); ++ch)
+        buffer.copyFrom (ch, 0, buffer, 0, 0, n);
+    midi.clear();
 }
 
-// ---- state: parameters + the 12 patterns + which slot is playing + the chain
-void Tross110Processor::getStateInformation (juce::MemoryBlock& destData)
+juce::AudioProcessorEditor* Diode77Processor::createEditor() { return new Diode77Editor (*this); }
+
+void Diode77Processor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = apvts.copyState();
-    auto pats = state.getOrCreateChildWithName ("PATTERNS", nullptr);
-    pats.setProperty ("current", currentSlot.load(), nullptr);
-    pats.setProperty ("help", showHelp.load(), nullptr);
-    pats.setProperty ("mode", mode.load(), nullptr);
-    {
-        juce::StringArray ch;
-        for (int s : getChain()) ch.add (juce::String (s));
-        pats.setProperty ("chain", ch.joinIntoString (" "), nullptr);
-        juce::StringArray qa;
-        for (int i = 0; i < qcLen.load(); ++i) qa.add (juce::String (qc[i].load()));
-        pats.setProperty ("qchain", qa.joinIntoString (" "), nullptr);
-    }
-    for (int s = 0; s < kNumSlots; ++s)
-    {
-        juce::StringArray rows;
-        for (int r = 0; r < kNumRows; ++r) rows.add (juce::String::toHexString ((int) patterns.get (s, r)));
-        pats.setProperty ("slot" + juce::String (s), rows.joinIntoString (" "), nullptr);
-        // locks as "voice:param:step=value" entries
-        juce::StringArray lk;
-        for (int v = 0; v < kNumVoices; ++v) for (int q = 0; q < kNumLockParams; ++q) for (int st = 0; st < kNumSteps; ++st)
-            if (const float val = patterns.getLock (s, v, q, st); isLock (val))
-                lk.add (juce::String (v) + ":" + juce::String (q) + ":" + juce::String (st) + "=" + juce::String (val, 3));
-        if (! lk.isEmpty()) pats.setProperty ("locks" + juce::String (s), lk.joinIntoString (" "), nullptr);
-    }
-    if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
+    if (auto xml = params.copyState().createXml()) copyXmlToBinary (*xml, destData);
 }
 
-void Tross110Processor::setStateInformation (const void* data, int sizeInBytes)
+void Diode77Processor::setStateInformation (const void* data, int sizeInBytes)
 {
-    auto xml = getXmlFromBinary (data, sizeInBytes);
-    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
-    auto state = juce::ValueTree::fromXml (*xml);
-    auto pats = state.getChildWithName ("PATTERNS");
-    if (pats.isValid())
-    {
-        for (int s = 0; s < kNumSlots; ++s)
-        {
-            juce::StringArray rows;
-            rows.addTokens (pats.getProperty ("slot" + juce::String (s)).toString(), " ", "");
-            for (int r = 0; r < kNumRows; ++r)
-                patterns.set (s, r, (uint16_t) (r < rows.size() ? rows[r].getHexValue32() & 0xffff : 0));
-            patterns.clearLocks (s, -1, -1);
-            juce::StringArray lk;
-            lk.addTokens (pats.getProperty ("locks" + juce::String (s)).toString(), " ", "");
-            for (auto& t : lk)
-            {
-                juce::StringArray a; a.addTokens (t.upToFirstOccurrenceOf ("=", false, false), ":", "");
-                if (a.size() != 3) continue;
-                const int v = a[0].getIntValue(), q = a[1].getIntValue(), st = a[2].getIntValue();
-                if (v < 0 || v >= kNumVoices || q < 0 || q >= kNumLockParams || st < 0 || st >= kNumSteps) continue;
-                patterns.setLock (s, v, q, st, juce::jlimit (lockMin (q), lockMax (q), t.fromFirstOccurrenceOf ("=", false, false).getFloatValue()));
-            }
-        }
-        state.removeChild (pats, nullptr);
-    }
-    apvts.replaceState (state);
-    const int sel = (int) raw.pattern->load();
-    currentSlot = pats.isValid() ? juce::jlimit (0, kNumSlots - 1, (int) pats.getProperty ("current", sel)) : sel;
-    pendingSlot = -1;
-    lastPatternParam = sel;
-    if (pats.isValid()) showHelp = (bool) pats.getProperty ("help", false);
-    mode = pats.isValid() ? juce::jlimit (0, kNumModes - 1, (int) pats.getProperty ("mode", 0)) : 0;
-    {
-        juce::StringArray ch;
-        ch.addTokens (pats.isValid() ? pats.getProperty ("chain").toString() : juce::String(), " ", "");
-        {
-            juce::StringArray qa;
-            qa.addTokens (pats.isValid() ? pats.getProperty ("qchain").toString() : juce::String(), " ", "");
-            qa.removeEmptyStrings();
-            quickChainClear();
-            for (auto& t : qa) quickChainAdd (t.getIntValue());
-        }
-        std::vector<int> c;
-        for (auto& t : ch) if (t.isNotEmpty()) c.push_back (t.getIntValue());
-        setChain (c);
-    }
+    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+        if (xml->hasTagName (params.state.getType()))
+            params.replaceState (juce::ValueTree::fromXml (*xml));
 }
 
-juce::AudioProcessorEditor* Tross110Processor::createEditor() { return new Tross110Editor (*this); }
-
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new Tross110Processor(); }
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new Diode77Processor(); }

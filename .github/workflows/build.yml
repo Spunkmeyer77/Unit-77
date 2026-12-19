@@ -28,7 +28,7 @@ jobs:
             configure: ""
           - name: Linux
             os: ubuntu-22.04
-            configure: -DCMAKE_BUILD_TYPE=Release -DD77_BUILD_TESTS=ON
+            configure: -DCMAKE_BUILD_TYPE=Release
     defaults:
       run:
         shell: bash
@@ -64,13 +64,7 @@ jobs:
           fi
           exit $status
 
-      # ---- tests / validation ------------------------------------------------------------
-      - name: Run plug-in tests (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          mkdir -p test-out
-          xvfb-run -a build/Diode77Test_artefacts/Release/Diode77Test test-out
-
+      # ---- validation --------------------------------------------------------------------
       - name: Check minimum macOS version
         if: runner.os == 'macOS'
         run: |

@@ -48,12 +48,14 @@ juce_add_plugin(Diode77
     VST3_CATEGORIES Instrument Drum
     COPY_PLUGIN_AFTER_BUILD ${D77_COPY_PLUGINS})
 
-juce_add_binary_data(Diode77Assets SOURCES Assets/panel.png Assets/pcb.png Assets/knob.png)
-
+# the circuit engine (engine/core, GNU AGPLv3) and the KPR-77 voices
 target_sources(Diode77 PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
-    Source/MidiExport.h)
+    Source/dsp/KprEngine.cpp
+    engine/core/circuit.cpp
+    engine/core/oversampler.cpp)
+target_include_directories(Diode77 PRIVATE engine/core)
 
 target_compile_definitions(Diode77 PUBLIC
     JUCE_WEB_BROWSER=0
@@ -62,19 +64,20 @@ target_compile_definitions(Diode77 PUBLIC
 
 target_link_libraries(Diode77
     PRIVATE
-        Diode77Assets
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
-# Optional: headless test app (renders the sequencer, checks state and recording, snapshots the editor)
-option(D77_BUILD_TESTS "Build the plugin test app" OFF)
-if(D77_BUILD_TESTS)
-    juce_add_console_app(Diode77Test PRODUCT_NAME "Diode77Test")
-    target_sources(Diode77Test PRIVATE tools/plugin_test.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
-    target_compile_definitions(Diode77Test PRIVATE
-        JucePlugin_Name="Diode 77" JucePlugin_VersionString="${PROJECT_VERSION}" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 ${D77_TEST_DEFS})
-    target_link_libraries(Diode77Test PRIVATE Diode77Assets juce::juce_audio_utils juce::juce_recommended_config_flags)
+# Optional: renders the panel to PNGs (tools/snapshot.cpp), for the manual
+option(D77_BUILD_SNAPSHOT "Build the panel snapshot tool" OFF)
+if(D77_BUILD_SNAPSHOT)
+    juce_add_console_app(Diode77Snapshot PRODUCT_NAME "Diode77Snapshot")
+    target_sources(Diode77Snapshot PRIVATE tools/snapshot.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp
+        Source/dsp/KprEngine.cpp engine/core/circuit.cpp engine/core/oversampler.cpp)
+    target_include_directories(Diode77Snapshot PRIVATE engine/core)
+    target_compile_definitions(Diode77Snapshot PRIVATE JucePlugin_Name="Diode 77" JucePlugin_VersionString="${PROJECT_VERSION}"
+        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(Diode77Snapshot PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()

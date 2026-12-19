@@ -35,7 +35,7 @@ EOS
 chmod +x "$STAGE/install.sh" "$STAGE/uninstall.sh"
 
 cat > "$STAGE/README.txt" <<EOS
-Diode 77 $VERSION - hyperrealistic 110-style rhythm composer - Transistor Labs
+Diode 77 $VERSION - KPR-77-style programmable rhythm composer - Transistor Labs
 
 Install:    ./install.sh      (VST3 -> ~/.vst3, LV2 -> ~/.lv2, app -> ~/.local/bin/Diode77)
 Uninstall:  ./uninstall.sh

@@ -65,7 +65,7 @@ stage app  "$ART/Standalone/Diode 77.app" "/Applications"
 cat > "$WORK/resources/welcome.html" <<EOF
 <html><body style="font-family:-apple-system,Helvetica;font-size:13px">
 <h2>Diode 77 $VERSION</h2>
-<p>Hyperrealistic 110-style rhythm composer &middot; Transistor Labs</p>
+<p>KPR-77-style programmable rhythm composer &middot; Transistor Labs</p>
 <p>This installs the Audio Unit, the VST3 plug-in and the standalone app.
 Click <b>Customize</b> on the next screen to skip any of them.</p>
 <p>After installing, rescan plug-ins in your DAW

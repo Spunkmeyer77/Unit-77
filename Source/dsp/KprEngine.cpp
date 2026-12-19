@@ -115,6 +115,10 @@ void Engine::prepare (double sampleRate)
         vs->tailHp.highpass (300, 0.7071, hostRate);
         voices[(size_t) v] = std::move (vs);
     }
+    // buffers for blocks up to 8192 samples, so render never allocates on the audio thread
+    tmp.assign (8192, 0.0f);
+    for (auto& b : metalBuf) b.assign ((size_t) (8192 * factor), 0.0f);
+    for (auto& v : voices) v->os.assign ((size_t) (8192 * factor), 0.0f);
     paramsDirty = true;
     applyParams();
 }
@@ -176,7 +180,8 @@ void Engine::trigger (Voice v, bool accent)
         if (v == CY) voices[CP]->running = false;
     }
     auto& s = *voices[(size_t) v];
-    const double acc = accent ? 1.0 + 0.6 * span (applied.knob[AccentAmount], 2.0) : 1.0;
+    // accent: the ACCENT fader sets how much harder accented hits are (0.8 = calibrated), the knob trims it
+    const double acc = accent ? 1.0 + 0.6 * span (applied.knob[AccentAmount], 2.0) * (applied.fader[FAccent] / 0.8) : 1.0;
     s.hitAmp = s.trigAmp * acc;
     s.level = (float) acc;
     s.age = 0; s.hostAge = 0; s.burstSq = 0; s.burstN = 0;
@@ -293,6 +298,16 @@ void Engine::runVoice (VoiceState& s, float* out, int n)
 
 void Engine::render (float* mix, float* const* outs, int n)
 {
+    if (n > 8192)   // longer than the prepared buffers: in pieces
+    {
+        float* part[kNumVoices];
+        for (int off = 0; off < n; off += 8192)
+        {
+            for (int v = 0; v < kNumVoices; ++v) part[v] = outs != nullptr && outs[v] != nullptr ? outs[v] + off : nullptr;
+            render (mix + off, outs != nullptr ? part : nullptr, std::min (8192, n - off));
+        }
+        return;
+    }
     applyParams();
     std::memset (mix, 0, sizeof (float) * (size_t) n);
     if (tmp.size() < (size_t) n) tmp.resize ((size_t) n);

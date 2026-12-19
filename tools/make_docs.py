@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Builds docs/Diode77-Manual.pdf and docs/Diode77-History.pdf (reportlab). Chapters never break across pages:
+each one is kept together and moves to the next page whole when it doesn't fit in the space left."""
+import re, pathlib
+from reportlab.lib.pagesizes import A4
+from reportlab.lib import colors
+from reportlab.lib.units import mm
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, KeepTogether
+root = pathlib.Path(__file__).resolve().parents[1]
+VERSION = re.search(r'project\(Diode77 VERSION ([0-9.]+)\)', (root / 'CMakeLists.txt').read_text()).group(1)
+GOLD, ORANGE, INK, DIM = colors.HexColor('#b88a3a'), colors.HexColor('#e8662a'), colors.HexColor('#222222'), colors.HexColor('#666666')
+H1 = ParagraphStyle('h1', fontName='Helvetica-Bold', fontSize=15, textColor=ORANGE, spaceBefore=10, spaceAfter=6)
+B = ParagraphStyle('b', fontName='Helvetica', fontSize=10, leading=14, textColor=INK, spaceAfter=5)
+S = ParagraphStyle('s', parent=B, fontSize=9, leading=12)
+T = ParagraphStyle('t', fontName='Helvetica-Bold', fontSize=30, leading=36, textColor=INK, spaceAfter=4)
+def table(rows, widths):
+    t = Table([[Paragraph(c, S) for c in r] for r in rows], colWidths=widths, repeatRows=1)
+    t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#efe5cc')), ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#c9bfa6')),
+                           ('VALIGN', (0, 0), (-1, -1), 'TOP'), ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]))
+    return t
+def chapter(title, *items): return KeepTogether([Paragraph(title, H1), *items])
+def page(c, d):
+    c.saveState(); c.setFont('Helvetica', 8); c.setFillColor(DIM)
+    c.drawString(18 * mm, 10 * mm, f'Diode 77 {VERSION} - Transistor Labs'); c.drawRightString(192 * mm, 10 * mm, str(d.page)); c.restoreState()
+def img(name, w=170 * mm):
+    p = root / 'docs' / name; im = Image(str(p)); r = im.imageHeight / im.imageWidth; im.drawWidth, im.drawHeight = w, w * r; return im
+
+story = [Paragraph('DIODE 77', T), Paragraph(f'Programmable rhythm composer - engine preview - version {VERSION}', ParagraphStyle('sub', parent=B, textColor=GOLD, fontSize=12)),
+         Spacer(1, 6), img('panel_faders.png'), Spacer(1, 4),
+         chapter('About this preview',
+            Paragraph('Diode 77 recreates the Korg KPR-77 Programmable Rhythmer. Its eight instruments are modelled part by part on the original '
+                      'voice circuits and tuned against recordings of a real KPR-77, so every hit is played live by the circuit and no two hits are identical.', B),
+            Paragraph('This preview is for listening to the sounds: you play them from MIDI notes or from the test pads. The KPR-77 front panel with its '
+                      'LCD sequencer (48 patterns in groups A, B and C, chains, real-time and step writing) comes in the next versions.', B)),
+         chapter('System requirements', table([['', 'Requirement'],
+            ['macOS', 'macOS 10.13 or later (Intel or Apple silicon). Audio Unit, VST3 and standalone application.'],
+            ['Windows', 'Windows 10 or 11, 64-bit. VST3 and standalone application.'],
+            ['Linux', 'x86-64 with ALSA or JACK. VST3, LV2 and standalone application.'],
+            ['Host', 'Any host that loads instrument plug-ins and sends them MIDI notes.'],
+            ['Processor', 'The circuits run sample by sample. A recent multi-core processor is recommended for busy patterns.']], [28 * mm, 142 * mm])),
+         chapter('Installation',
+            Paragraph('<b>macOS:</b> open Diode77-%s-macOS.pkg and follow the installer. It installs the Audio Unit, the VST3 and the standalone application. '
+                      '<b>Windows:</b> run the .exe installer. <b>Linux:</b> unpack the .tar.gz and copy the plug-ins to ~/.vst3 and ~/.lv2.' % VERSION, B)),
+         chapter('macOS security warning',
+            Paragraph('The macOS installer is not notarised by Apple, so the first time you open it macOS says it cannot check it for malicious software. To install it:', B),
+            Paragraph('1. Double-click the .pkg; when the warning appears, click <b>Done</b> (or OK).<br/>2. Open <b>System Settings &gt; Privacy &amp; Security</b>.<br/>'
+                      '3. Scroll down to the message about Diode77-%s-macOS.pkg and click <b>Open Anyway</b>, then confirm with your password.<br/>'
+                      '4. The installer opens normally. You only need to do this once per installer.' % VERSION, B),
+            Paragraph('On older macOS versions you can also Control-click (right-click) the .pkg, choose <b>Open</b> and confirm.', B)),
+         chapter('Playing the instruments',
+            Paragraph('Play MIDI notes (General MIDI drum map) or click the test pads. A note with velocity 100 or more is accented, as is a pad while the orange ACCENT pad is lit. '
+                      'The closed hi-hat cuts the open hi-hat short and the other way round, as they share one circuit on the KPR-77.', B),
+            table([['Instrument', 'MIDI notes'], ['Bass drum (BD)', '35, 36'], ['Snare drum (SD)', '38, 40'], ['Low tom', '41, 43, 45'], ['High tom', '47, 48, 50'],
+                   ['Hand clap', '39'], ['Closed hi-hat', '42, 44'], ['Open hi-hat', '46'], ['Cymbal', '49, 51, 52, 55, 57'], ['Metronome', '33, 37']], [60 * mm, 110 * mm])),
+         chapter('The faders',
+            Paragraph('The seven faders are the KPR-77 level sliders. METRONOME, BD, SD, HH (both hi-hats), CYM/CLPS (cymbal and clap) and TOM (both toms) set '
+                      'the level of their instruments. ACCENT sets how much harder accented hits play. VOLUME sets the overall level. Double-click a fader to return it to its default.', B),
+            Paragraph('<b>CLAP + CYMBAL:</b> on the KPR-77 the clap and the cymbal share one slot, so a new hit of one stops the other. Tick this box to let them play together.', B)),
+         chapter('The SOUND page',
+            Paragraph('Press <b>SOUND</b> and the fader area shows the sound parameters of one instrument; choose it with the buttons along the top. '
+                      'Each knob changes a part of that instrument\'s circuit. The centre position (orange dot) is the original KPR-77 sound; '
+                      'double-click a knob to return to it. Press SOUND again to see the faders.', B),
+            img('panel_sound.png', 150 * mm), Spacer(1, 4),
+            table([['Instrument', 'Parameters'],
+                   ['Bass drum', 'TUNE (pitch), DECAY (length), ATTACK (soft thump to clicky)'],
+                   ['Snare drum', 'TUNE (body pitch), DECAY (body ring), SNAPPY (noise level), SNAPPY DECAY (noise length)'],
+                   ['Low tom / High tom', 'TUNE, DECAY, BEND (how far the pitch falls during the hit)'],
+                   ['Clap', 'TONE, DECAY (burst length), REVERB (tail level, fully left = off), REVERB DECAY'],
+                   ['Closed hi-hat', 'DECAY, TONE'], ['Open hi-hat', 'DECAY, TONE'],
+                   ['Cymbal', 'HIT DECAY (the crash), RING DECAY (the long ring), TONE (low/high balance)'],
+                   ['Accent / Metal', 'ACCENT AMOUNT (trims the ACCENT fader), METAL TUNE (pitch of the metal oscillators shared by the hi-hats and the cymbal)']],
+                  [40 * mm, 130 * mm])),
+         chapter('About window and version',
+            Paragraph('The version number is shown in the display at the top of the panel. Click <b>TRANSISTOR LABS</b> to open the About window with the version, '
+                      'the store (ticcoross.gumroad.com) and the contact address (ticcoross@gmail.com).', B)),
+         chapter('Licence',
+            Paragraph('Diode 77 is free software: its source code is available under the GNU Affero General Public License v3 (it includes the Lemus circuit engine, '
+                      'by Lemus, under the same licence). Korg and KPR-77 are trademarks of their owner; Diode 77 is not affiliated with or endorsed by Korg.', B))]
+doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
+                        title='Diode 77 Manual', author='Transistor Labs')
+doc.build(story, onFirstPage=page, onLaterPages=page)
+
+hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
+        chapter('Version 0.1.0 - engine preview',
+            Paragraph('First release, for listening to the sounds.', B),
+            Paragraph('- The eight KPR-77 instruments (bass drum, snare drum, low and high tom, hand clap, closed and open hi-hat, cymbal) modelled on the original voice circuits '
+                      'and tuned against a real KPR-77, plus the metronome click.<br/>'
+                      '- Played from MIDI notes (General MIDI drum map) and from test pads; velocity 100 or more accents.<br/>'
+                      '- The seven KPR-77 level faders and VOLUME.<br/>- SOUND page with 26 sound parameters for the instruments, accent and metal oscillators.<br/>'
+                      '- Clap and cymbal share one slot like the original, or play together (CLAP + CYMBAL).<br/>- About window; version shown on the panel.', B))]
+SimpleDocTemplate(str(root / 'docs' / 'Diode77-History.pdf'), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
+                  title='Diode 77 Update History', author='Transistor Labs').build(hist, onFirstPage=page, onLaterPages=page)
+print('docs ok', VERSION)
