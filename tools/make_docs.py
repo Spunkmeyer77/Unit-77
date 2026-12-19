@@ -89,7 +89,9 @@ hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('su
                       '- LOCK button (under the LCD): parameter-lock mode on / off, with a lamp. It switches MODE to WRITE if needed. FUNC SET + 9 still works too.<br/>'
                       '- Step writing works like the original: press an instrument key and the hit goes on the cursor step, and the cursor moves on to the next step '
                       '(STEP UP / STEP DOWN to skip or go back). CHAIN WRITE + an instrument key erases the hit at the cursor (while running: the whole instrument).<br/>'
-                      '- With EDIT SOUND on, the instrument keys still write in WRITE mode (and choose the sound page); in PLAY mode they only play the sound.', B)),
+                      '- With EDIT SOUND on, the instrument keys still write in WRITE mode (and choose the sound page); in PLAY mode they only play the sound.<br/>'
+                      '- The sound page slides down over the faders when EDIT SOUND (or LOCK) is switched on, and back up when it is switched off; '
+                      'choosing another instrument fades its knobs in. The help text at the bottom of the page is gone.', B)),
         chapter('Version 0.1.5',
             Paragraph('- EDIT SOUND: with the switch on SOUND, keys 1-16 only choose the instrument and play its sound; they no longer change the pattern or write. '
                       'The page you used last opens again with the song.<br/>'

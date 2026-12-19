@@ -21,6 +21,14 @@ int main (int argc, char** argv)
     save ("panel_faders.png");
     proc.params.getParameter ("editSound")->setValueNotifyingHost (1.0f);
     proc.params.getParameter ("light")->setValueNotifyingHost (1.0f);
+    // the slide, frame by frame (fader area only)
+    for (int f = 0; f < 16; ++f)
+    {
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (25);
+        auto img = ed->createComponentSnapshot ({ 1420, 80, 800, 300 }, true, 1.0f);
+        juce::FileOutputStream out (dir.getChildFile ("slide_" + juce::String (f).paddedLeft ('0', 2) + ".png")); out.setPosition (0); out.truncate();
+        juce::PNGImageFormat().writeImageToStream (img, out);
+    }
     pump();
     for (auto* c : ed->getChildren())   // key 4 = CLAP
         if (auto* b = dynamic_cast<PanelKey*> (c))

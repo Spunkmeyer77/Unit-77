@@ -303,7 +303,15 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
             if (auto* p = proc.params.getParameter ("modePlay")) p->setValueNotifyingHost (0.0f);
         proc.pressKey (kpr77::KeyLock);
     };
-    editSwitch.onStateChange = [this] { showPage(); };
+    editSwitch.onStateChange = [this]
+    {
+        const float t = editSwitch.getToggleState() ? 1.0f : 0.0f;
+        if (t == animTarget) return;
+        animTarget = t;
+        lastFrame = juce::Time::getMillisecondCounterHiRes();
+        if (! vblank) vblank = std::make_unique<juce::VBlankAttachment> (this, [this] { animate(); });
+        showPage();
+    };
     addAndMakeVisible (ledTempo); addAndMakeVisible (ledRecord); addAndMakeVisible (lcd);
 
     // keys: 1-16, FUNC SET, A, B, C, CHAIN I, CHAIN II, BASIC, CHAIN WRITE, STEP DOWN, STEP UP, D.C., D.S., START/STOP
@@ -320,6 +328,7 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
     }
 
     soundPage = juce::jlimit (0, 8, (int) proc.params.state.getProperty ("soundPage", 0));
+    anim = animTarget = editSwitch.getToggleState() ? 1.0f : 0.0f;   // opens as it was, no slide
     addChildComponent (about);
     setResizable (true, true);
     setResizeLimits (954, 372, 2544, 992);
@@ -339,18 +348,54 @@ juce::Rectangle<int> Diode77Editor::at (float cx, float cy, float w, float h) co
 
 void Diode77Editor::showPage()
 {
-    const bool sound = editSwitch.getToggleState();
-    for (auto& f : faders) f->setVisible (! sound);
+    if (soundPage != shownPage)   // another instrument: its knobs fade in
+    {
+        if (shownPage >= 0 && anim > 0.0f)
+        {
+            pageFade = 0.0f;
+            lastFrame = juce::Time::getMillisecondCounterHiRes();
+            if (! vblank) vblank = std::make_unique<juce::VBlankAttachment> (this, [this] { animate(); });
+        }
+        shownPage = soundPage;
+        if (lockShown) proc.pressKey (kpr77::KeyViewLock + knobsOf (soundPage).front());   // the LCD shows this page's first knob
+    }
+    resized();
+    applyAnim();
+    repaint();
+}
+
+void Diode77Editor::animate()
+{
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    const float dt = (float) juce::jlimit (0.0, 0.1, (now - lastFrame) / 1000.0);
+    lastFrame = now;
+    const float step = dt / 0.32f;   // the slide takes about a third of a second
+    anim = animTarget > anim ? juce::jmin (animTarget, anim + step) : juce::jmax (animTarget, anim - step);
+    pageFade = juce::jmin (1.0f, pageFade + dt / 0.18f);
+    applyAnim();
+    repaint (juce::Rectangle<float> (kFaderAreaX, kFaderAreaY, kFaderAreaW, kFaderAreaH).transformedBy (juce::AffineTransform::scale (scale())).getSmallestIntegerContainer().expanded (4));
+    if (anim == animTarget && pageFade >= 1.0f) vblank.reset();
+}
+
+// where the plate and the knobs are in the slide, and who can be seen
+void Diode77Editor::applyAnim()
+{
+    const float e = anim * anim * (3.0f - 2.0f * anim);   // eased
+    const float drop = -(1.0f - e) * kFaderAreaH * scale();
+    const float faderAlpha = juce::jlimit (0.0f, 1.0f, 1.0f - anim * 3.5f);   // the faders fade out as the plate starts to drop
+    for (auto& f : faders) { f->setVisible (faderAlpha > 0.0f); f->setAlpha (faderAlpha); }
     const auto mine = knobsOf (soundPage);
+    const float knobAlpha = juce::jlimit (0.0f, 1.0f, (e - 0.35f) / 0.65f) * (0.25f + 0.75f * pageFade);
     for (int k = 0; k < kpr77::kNumKnobs; ++k)
     {
-        const bool onPage = sound && std::find (mine.begin(), mine.end(), k) != mine.end();
-        soundKnobs[(size_t) k]->setVisible (onPage && ! lockShown);
-        lockKnobs[(size_t) k]->setVisible (onPage && lockShown);
+        const bool onPage = anim > 0.0f && std::find (mine.begin(), mine.end(), k) != mine.end();
+        for (auto* kn : { soundKnobs[(size_t) k].get(), lockKnobs[(size_t) k].get() })
+        {
+            const bool show = onPage && ((kn == lockKnobs[(size_t) k].get()) == lockShown);
+            kn->setVisible (show);
+            if (show) { kn->setAlpha (knobAlpha); kn->setTransform (juce::AffineTransform::translation (0.0f, drop)); }
+        }
     }
-    if (lockShown) proc.pressKey (kpr77::KeyViewLock + mine.front());   // the LCD shows this page's first knob
-    resized();
-    repaint();
 }
 
 void Diode77Editor::keyPressed (int i)
@@ -413,6 +458,8 @@ void Diode77Editor::timerCallback()
         }
     }
 
+    if (anim != animTarget || pageFade < 1.0f) animate();   // in case the display's refresh callback is not running
+
     blink = (blink + 1) % 16;
     LcdState s = lcd.getState();
     s.light = lightButton.getToggleState();
@@ -457,20 +504,23 @@ void Diode77Editor::paint (juce::Graphics& g)
     g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
     g.drawImage (img.panel, getLocalBounds().toFloat());
 
-    if (editSwitch.getToggleState())
+    if (anim > 0.0f)
     {
-        // the fader area turns into the sound page: a dark plate with the instrument's knobs
+        // the fader area turns into the sound page: a dark plate with the instrument's knobs, sliding down
         const float k = scale();
         const juce::Rectangle<float> area (kFaderAreaX * k, kFaderAreaY * k, kFaderAreaW * k, kFaderAreaH * k);
+        const float e = anim * anim * (3.0f - 2.0f * anim);
+        const juce::Graphics::ScopedSaveState save (g);
+        g.reduceClipRegion (area.toNearestInt());
+        g.addTransform (juce::AffineTransform::translation (0.0f, -(1.0f - e) * area.getHeight()));
+        g.setColour (juce::Colours::black.withAlpha (0.5f));   // its shadow on the faders
+        g.fillRect (area.withY (area.getBottom() - 2 * k).withHeight (10 * k));
         g.setColour (juce::Colour (0xff202022)); g.fillRoundedRectangle (area.reduced (4 * k), 6 * k);
         g.setColour (juce::Colour (0xff101012)); g.drawRoundedRectangle (area.reduced (4 * k), 6 * k, 2 * k);
         g.setColour (kGold);
         g.setFont (juce::FontOptions (img.inter).withHeight (24 * k));
         g.drawText (juce::String (lockShown ? "PARAMETER LOCK  -  " : "EDIT SOUND  -  ") + kPageName[soundPage], area.withHeight (44 * k).reduced (18 * k, 0), juce::Justification::centredLeft);
-        g.setColour (juce::Colour (0xff9a968c));
-        g.setFont (juce::FontOptions (img.inter).withHeight (15 * k));
-        g.drawText (lockShown ? "STEP UP / DOWN: STEP    TURN: LOCK    DOUBLE-CLICK: REMOVE" : "PRESS AN INSTRUMENT KEY TO CHOOSE IT", area.withTrimmedTop (area.getHeight() - 34 * k).reduced (18 * k, 0), juce::Justification::centredLeft);
-        g.setColour (kCream);
+        g.setColour (kCream.withAlpha (0.25f + 0.75f * pageFade));
         g.setFont (juce::FontOptions (img.inter).withHeight (16 * k));
         for (int kn : knobsOf (soundPage))
         {
@@ -478,8 +528,8 @@ void Diode77Editor::paint (juce::Graphics& g)
             g.drawFittedText (kKnobCaption[kn], juce::Rectangle<float> (b.getX() - 30 * k, b.getBottom() + 2 * k, b.getWidth() + 60 * k, 20 * k).toNearestInt(), juce::Justification::centred, 1);
             // the default position
             const float a = juce::jmap (Diode77Processor::knobDefault (kn), -2.35f, 2.35f), r = b.getWidth() * 0.5f + 7 * k;
-            g.setColour (kOrange); g.fillEllipse (b.getCentreX() + r * std::sin (a) - 3 * k, b.getCentreY() - r * std::cos (a) - 3 * k, 6 * k, 6 * k);
-            g.setColour (kCream);
+            g.setColour (kOrange.withAlpha (0.25f + 0.75f * pageFade)); g.fillEllipse (b.getCentreX() + r * std::sin (a) - 3 * k, b.getCentreY() - r * std::cos (a) - 3 * k, 6 * k, 6 * k);
+            g.setColour (kCream.withAlpha (0.25f + 0.75f * pageFade));
         }
     }
 }

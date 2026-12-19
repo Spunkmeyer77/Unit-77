@@ -121,6 +121,13 @@ private:
     std::vector<std::unique_ptr<PanelKey>> keys;                    // 16 instrument keys, then the 13 on the right
     AboutOverlay about;
 
+    // the sound page slides down over the faders (anim 0 = faders, 1 = sound page); a new instrument fades its knobs in
+    float anim = 0, animTarget = 0, pageFade = 1;
+    int shownPage = -1;
+    double lastFrame = 0;
+    std::unique_ptr<juce::VBlankAttachment> vblank;
+    void animate();
+    void applyAnim();
     int soundPage = 0;            // EDIT SOUND: which instrument's knobs (0..8, 8 = accent / metal)
     int lastVoice = -1, lastMidi = 0, midiFlash = 0, touchedKnob = -1, touchTimer = 0;
     std::array<int, kpr77::kNumVoices> lastHits {};
