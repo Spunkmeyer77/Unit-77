@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds docs/Diode77-Manual.pdf and docs/Diode77-History.pdf (reportlab). Chapters never break across pages:
+"""Builds docs/Diode77-History.pdf, and docs/Diode77-Manual.pdf with --manual (reportlab). Chapters never break across pages:
 each one is kept together and moves to the next page whole when it doesn't fit in the space left."""
 import re, pathlib
 from reportlab.lib.pagesizes import A4
@@ -77,9 +77,11 @@ story = [Paragraph('DIODE 77', T), Paragraph(f'Programmable rhythm composer - en
          chapter('Licence',
             Paragraph('Diode 77 is free software: its source code is available under the GNU Affero General Public License v3 (it includes the Lemus circuit engine, '
                       'by Lemus, under the same licence). Korg and KPR-77 are trademarks of their owner; Diode 77 is not affiliated with or endorsed by Korg.', B))]
+import sys
+MAKE_MANUAL = '--manual' in sys.argv   # while the panel is still changing, only the update history is remade
 doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
                         title='Diode 77 Manual', author='Transistor Labs')
-doc.build(story, onFirstPage=page, onLaterPages=page)
+if MAKE_MANUAL: doc.build(story, onFirstPage=page, onLaterPages=page)
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
         chapter('Version 0.1.1',
