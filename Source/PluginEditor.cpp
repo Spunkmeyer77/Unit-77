@@ -52,6 +52,7 @@ void KnobSlider::paint (juce::Graphics& g)
     g.setColour (juce::Colours::black.withAlpha (0.45f));
     g.fillEllipse (c.x - d * 0.47f + d * 0.03f, c.y - d * 0.47f + d * 0.05f, d * 0.94f, d * 0.94f);
     const float s = d / (float) img.knob.getWidth();
+    g.setOpacity (1.0f);
     g.drawImageTransformed (img.knob, juce::AffineTransform::translation (-img.knob.getWidth() * 0.5f, -img.knob.getHeight() * 0.5f)
                                           .rotated (angle).scaled (s).translated (c.x, c.y), false);
 }
@@ -64,6 +65,7 @@ void FaderSlider::paint (juce::Graphics& g)
     const juce::Rectangle<float> r (getWidth() * 0.5f - w * 0.5f, cy - h * 0.5f, w, h);
     g.setColour (juce::Colours::black.withAlpha (0.5f));
     g.fillRoundedRectangle (r.translated (w * 0.05f, w * 0.12f).reduced (w * 0.04f), w * 0.08f);
+    g.setOpacity (1.0f);
     g.drawImage (img.fader, r);
 }
 
@@ -80,6 +82,7 @@ void PanelKey::paintButton (juce::Graphics& g, bool, bool down)
         g.setColour (juce::Colours::black.withAlpha (0.45f));
         g.fillRoundedRectangle (r.translated (w * 0.03f, w * 0.06f).reduced (w * 0.03f), w * 0.08f);
     }
+    g.setOpacity (1.0f);
     g.drawImage (im, r);
     // corner triangle (bar-select number on keys 1-10, plain on D.C.)
     if (corner > 0 || mark)
