@@ -444,7 +444,10 @@ void Diode77Editor::timerCallback()
     latch (kpr77::KeyStart, d.running);
     latch (kpr77::KeyBasic, d.basicArmed);
     latch (kpr77::KeyDC, d.barSelect);
-    if (lockButton.getToggleState() != d.lockMode) lockButton.setToggleState (d.lockMode, juce::dontSendNotification);
+    {   // the LOCK lamp: steady for LOCK STEP, blinking for LOCK LIVE
+        const bool lamp = d.lockMode && (! d.lockLive || blink < 8);
+        if (lockButton.getToggleState() != lamp) lockButton.setToggleState (lamp, juce::dontSendNotification);
+    }
 
     // LOCK mode: the knobs show and edit the locks of the cursor step (or the playing step)
     if (d.lockMode != lockShown)
@@ -472,6 +475,9 @@ void Diode77Editor::timerCallback()
             }
             if (kn.locked != isLocked) { kn.locked = isLocked; dirty = true; }
             if (dirty) kn.repaint();
+            // LOCK LIVE: holding a knob while the pattern runs keeps writing its value onto each step that passes
+            if (d.lockLive && d.running && kn.isMouseButtonDown())
+                proc.pressKey (kpr77::KeySetLock + (k << 8) + juce::roundToInt (kn.getValue() * 254.0));
         }
     }
 

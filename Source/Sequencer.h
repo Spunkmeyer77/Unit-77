@@ -57,6 +57,7 @@ struct SeqDisplay
          basicArmed = false, barSelect = false, running = false, basicView = true;
     int keyVoice = -1;       // the voice a key press just chose (EDIT SOUND follows it)
     bool lockMode = false;   // parameter locks: the bars show the lock values of lockKnob
+    bool lockLive = false;   // LOCK LIVE: while running, knob turns lock the playing step
     int lockKnob = 0, lockStep = -1;
     std::array<float, kMaxSteps> lane {};            // < 0 = no lock
     std::array<uint8_t, kLockKnobs> stepLocks {};    // the locks of lockStep (the cursor, or the playing step)
@@ -107,7 +108,9 @@ private:
     int viewVoice = -1;              // -1 = BASIC VIEW (all instruments)
     int cursor = 0;
     bool accentArmed = false, funcArmed = false, eraseArmed = false, basicArmed = false, barSelArmed = false, finalArmed = false;
-    bool lockMode = false; int lockKnob = 0;
+    int lockMode = 0;        // 0 off, 1 LOCK STEP (the cursor step), 2 LOCK LIVE (the playing step while running)
+    int lockKnob = 0;
+    void cycleLock();
     int barDigits = 1;
     int keyVoice = -1;
     int flamPending[2] = { -1, -1 };  // samples to the second tom hit (LT, HT)

@@ -171,7 +171,19 @@ int main()
         CHECK (h.hitCount[0].load() - bd0 == 1, "recorded BD plays back once per bar: %d", h.hitCount[0].load() - bd0);
         // LOCK button
         h.pressKey (kpr77::KeyLock); hrun (0.05); h.getDisplay (hd);
-        CHECK (hd.lockMode, "LOCK button");
+        CHECK (hd.lockMode && ! hd.lockLive, "LOCK button: STEP");
+        h.pressKey (kpr77::KeyLock); hrun (0.05); h.getDisplay (hd);
+        CHECK (hd.lockMode && hd.lockLive, "LOCK button again: LIVE");
+        // LIVE: a knob turn while the host plays lands on the playing step, not the cursor
+        hrun (0.3);
+        h.pressKey (kpr77::KeySetLock + (1 << 8) + 200); hrun (0.02);
+        h.getDisplay (hd);
+        int lockedSteps = 0, where = -1;
+        for (int i = 0; i < 32; ++i) if (hd.lane[(size_t) i] >= 0) { ++lockedSteps; where = i; }
+        std::printf ("live lock: %d step(s), at step %d, play step %d, cursor %d\n", lockedSteps, where + 1, hd.playStep + 1, hd.cursor + 1);
+        CHECK (lockedSteps == 1 && where != hd.cursor, "live lock on the playing step");
+        h.pressKey (kpr77::KeyLock); hrun (0.05); h.getDisplay (hd);
+        CHECK (! hd.lockMode, "LOCK third press: off");
     }
     std::printf (fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails;
