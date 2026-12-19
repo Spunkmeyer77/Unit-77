@@ -1,0 +1,80 @@
+cmake_minimum_required(VERSION 3.22)
+
+# must come before project(), or the build targets the macOS version it was built on
+set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Minimum macOS version")
+
+project(Diode77 VERSION 0.1.0)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# JUCE: use a local checkout if -DJUCE_DIR=... is given, otherwise download it
+if(DEFINED JUCE_DIR)
+    add_subdirectory(${JUCE_DIR} JUCE)
+else()
+    include(FetchContent)
+    FetchContent_Declare(JUCE
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG 8.0.9
+        GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(JUCE)
+endif()
+
+if(APPLE)
+    set(D77_FORMATS AU VST3 Standalone)
+elseif(WIN32)
+    set(D77_FORMATS VST3 Standalone)
+else()
+    set(D77_FORMATS VST3 LV2 Standalone)
+endif()
+
+# Copy the built plug-ins into the user's plug-in folders (turned off on the build servers)
+option(D77_COPY_PLUGINS "Copy plug-ins to the plug-in folders after building" ON)
+
+juce_add_plugin(Diode77
+    COMPANY_NAME "Transistor Labs"
+    PLUGIN_MANUFACTURER_CODE Trlb
+    PLUGIN_CODE Dk77
+    FORMATS ${D77_FORMATS}
+    LV2URI "urn:transistorlabs:diode77"
+    PRODUCT_NAME "Diode 77"
+    BUNDLE_ID com.transistorlabs.diode77
+    IS_SYNTH TRUE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    AU_MAIN_TYPE kAudioUnitType_MusicDevice
+    VST3_CATEGORIES Instrument Drum
+    COPY_PLUGIN_AFTER_BUILD ${D77_COPY_PLUGINS})
+
+juce_add_binary_data(Diode77Assets SOURCES Assets/panel.png Assets/pcb.png Assets/knob.png)
+
+target_sources(Diode77 PRIVATE
+    Source/PluginProcessor.cpp
+    Source/PluginEditor.cpp
+    Source/MidiExport.h)
+
+target_compile_definitions(Diode77 PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0)
+
+target_link_libraries(Diode77
+    PRIVATE
+        Diode77Assets
+        juce::juce_audio_utils
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)
+
+# Optional: headless test app (renders the sequencer, checks state and recording, snapshots the editor)
+option(D77_BUILD_TESTS "Build the plugin test app" OFF)
+if(D77_BUILD_TESTS)
+    juce_add_console_app(Diode77Test PRODUCT_NAME "Diode77Test")
+    target_sources(Diode77Test PRIVATE tools/plugin_test.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+    target_compile_definitions(Diode77Test PRIVATE
+        JucePlugin_Name="Diode 77" JucePlugin_VersionString="${PROJECT_VERSION}" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 ${D77_TEST_DEFS})
+    target_link_libraries(Diode77Test PRIVATE Diode77Assets juce::juce_audio_utils juce::juce_recommended_config_flags)
+endif()

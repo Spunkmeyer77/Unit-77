@@ -1,0 +1,83 @@
+* KPR-77 CYMBAL tone (KLM-415 IC9a/b, Q14/Q15, Q9/Q8)
+* generated from the calibrated development netlist (tools/netgen/convert.py)
+.model 2SC945 NPN(IS=1e-14 BF=300 BR=6 VAF=100)
+.model 1SS53 D(IS=2.5n N=1.75 RS=0.6)
+VGND vm 0 -7.5
+VCC vcc 0 7.5
+V1s s1 vm input s1
+R1m s1 ring 100k
+V2s s2 vm input s2
+R2m s2 ring 100k
+V3s s3 vm input s3
+R3m s3 ring 100k
+V4s s4 vm input s4
+R4m s4 ring 100k
+V5s s5 vm input s5
+R5m s5 ring 100k
+V6s s6 vm input s6
+R6m s6 ring 100k
+Rring ring vm 15k
+VN wn vm input wn
+Rwn wn ring 33k
+R185 vcc vr 100k
+R184 vr vm 100k
+Cvr vr vm 10u
+C89 ring ia 1n
+R187 ia ma 220k
+RshA ma vr 560
+CA1 ma inA 6.8n
+CA2 ma oA 6.8n
+R188 oA inA 82k
+XA vr inA oA opamp 3meg 1e5 6.6 1
+C87 ring ib 1n
+R150 ib mb 680k
+RshB mb vr 560
+CB1 mb inB 3.3n
+CB2 mb oB 3.3n
+R152 oB inB 68k
+XB vr inB oB opamp 3meg 1e5 6.6 1
+VT trig vm input trig
+* the gates run fully open (e1 held where a hit charges C122); the decay is the measured envelope in the engine
+VE1 e1 vm 14.4
+Q19 vcc e1 e19 2SC945
+R203 e19 envL 33k
+C96 envL vm 2.2u
+RL envL vm 1000000.0
+R201 e19 e2 15k
+C123 e2 vm 1u
+RS e2 vm 33000.0
+C91 oA b14 47n
+RB14 b14 vm 100k
+RV14 vcc b14 470k
+R139 envL c14 15k
+Q14 c14 b14 e14 2SC945
+R114 e14 vm 100
+C95 c14 vm 2.2n
+C72 oB b15 47n
+RB15 b15 vm 100k
+RV15 vcc b15 1meg
+R115 e2 c15 15k
+Q15 c15 b15 e15 2SC945
+R116 e15 vm 100
+C93 c15 vm 2.2n
+C60 c14 h9 1n
+C61 h9 b9 1n
+R92 h9 e9 47k
+R90 vcc b9 100k
+R91 b9 vm 100k
+Q9 vcc b9 e9 2SC945
+R72 e9 vm 22k
+C62 e9 o9 10n
+R71 o9 mix 33333.333333333336
+C94 c15 h8 1n
+C80 h8 b8 1n
+R87 h8 e8 10k
+R89 vcc b8 100k
+R88b b8 vm 100k
+Q8 vcc b8 e8 2SC945
+R117 e8 vm 22k
+C58 e8 o8 10n
+R70 o8 mix 470.0
+RMIX mix vm 470
+CLP mix vm 10n
+.output out mix vm

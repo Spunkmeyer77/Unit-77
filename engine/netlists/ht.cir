@@ -1,0 +1,38 @@
+* KPR-77 HIGH TOM (KLM-415 IC3), calibrated
+* generated from the calibrated development netlist (tools/netgen/convert.py)
+.model 2SC945 NPN(IS=1e-14 BF=300 BR=6 VAF=100)
+.model 1SS53 D(IS=2.5n N=1.75 RS=0.6)
+VGND vm 0 -7.5
+VCC vcc 0 7.5
+VT trig vm input trig
+R36 trig tl 22k
+C16 tl vm 4.7n
+R204 tl tx 1k
+R205 tx vm 1k
+C125 tx p3 22n
+R206 vcc nb 10k
+C124 nb vm 22u
+R222 nb p3 22k
+R202 p3 vm 22k
+X1 p3 inv o1 opamp 3meg 1e5 6.6 1
+R175 o1 inv 3.3meg
+C135 o1 nx 5.6000000000000005e-08
+C134 nx inv 5.6000000000000005e-08
+RG nx vm 253.0
+R174 o1 nd 2.2meg
+D27 o1 nd 1SS53
+D26 nd o1 1SS53
+C126 nd ne 1u
+R208 ne inv 1.3meg
+R142 o1 vm 220k
+R171 o1 nm 100k
+C100 nm sj 10n
+R172 vcc vr 100k
+R173 vr vm 100k
+Cvr vr vm 10u
+R141 o2 sj 100k
+C97 o2 sj 100p
+X2 vr sj o2 opamp 3meg 1e5 6.6 1
+C63 o2 out 1u
+R140 out vm 220k
+.output out out vm

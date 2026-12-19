@@ -1,0 +1,44 @@
+* KPR-77 SNARE DRUM (KLM-415 IC14 + Q21), calibrated
+* generated from the calibrated development netlist (tools/netgen/convert.py)
+.model 2SC945 NPN(IS=1e-14 BF=300 BR=6 VAF=100)
+.model 1SS53 D(IS=2.5n N=1.75 RS=0.6)
+VGND vm 0 -7.5
+VCC vcc 0 7.5
+R213 vcc nb1 10k
+C137 nb1 vm 47u
+R211 nb1 p3 22k
+R226 p3 vm 47k
+VT trig vm input trig
+RSRC trig tn 47k
+R225 tn vm 1k
+C136 tn p3 1u
+X1 p3 inv1 o1 opamp 3meg 1e5 6.6 1
+R177 o1 inv1 1meg
+C103 o1 nx 33n
+C102 nx inv1 33n
+R210 nx vm 700
+R212 o1 vm 220k
+C127 o1 nd 1u
+R176 nd inv1 2.2meg
+D31 trig ne 1SS53
+C108 ne vm 33n
+R179 ne nbq 1meg
+R180 nbq vm 1meg
+VN wn vm input wn
+C109 wn n1 10n
+R81 n1 emq 15k
+R217 emq vm 1k
+Q21 colq nbq emq 2SC945
+R214 vcc vref 100k
+R229 vref vm 100k
+Cvr vref vm 10u
+R216 colq vm 100k
+C128 colq inv2 22n
+C106 o1 nm 1u
+R146 nm inv2 560k
+R178 o2 inv2 330k
+C105 o2 inv2 68p
+X2 vref inv2 o2 opamp 3meg 1e5 6.6 1
+C14 o2 out 1u
+Rl out vm 10k
+.output out out vm

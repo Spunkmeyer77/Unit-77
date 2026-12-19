@@ -1,0 +1,26 @@
+* KPR-77 BASS DRUM (KLM-416 IC1a bridged-T), calibrated
+* generated from the calibrated development netlist (tools/netgen/convert.py)
+.model 2SC945 NPN(IS=1e-14 BF=300 BR=6 VAF=100)
+.model 1SS53 D(IS=2.5n N=1.75 RS=0.6)
+VGND vm 0 -7.5
+VCC vcc 0 7.5
+R25 vcc v15a 100
+C15 v15a vm 10u
+R23 v15a vb 10k
+C22 vb vm 22u
+R38 vb inp 22k
+R39 inp vm 47k
+VT trig vm input trig
+R48 trig nc 6.8k
+R47 nc vm 1k
+C23 nc inp 1u
+X1 inp inn out opamp 3meg 1e5 6.6 1
+R24 out inn 390k
+C13 out nx 0.1u
+C14 nx inn 0.1u
+R37 nx vm 1.55k
+R22 out no 6.8k
+C9 no vm 4.7n
+C1 no outac 1u
+Rload outac vm 4.7k
+.output out outac vm

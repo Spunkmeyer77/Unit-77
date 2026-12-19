@@ -1,0 +1,67 @@
+* KPR-77 HI-HAT (KLM-415 Q3-Q7), input closed = Q5 drive volts
+* generated from the calibrated development netlist (tools/netgen/convert.py)
+.model 2SC945 NPN(IS=1e-14 BF=300 BR=6 VAF=100)
+.model 1SS53 D(IS=2.5n N=1.75 RS=0.6)
+VGND vm 0 -7.5
+VCC vcc 0 7.5
+V1s s1 vm input s1
+V2s s2 vm input s2
+V3s s3 vm input s3
+V4s s4 vm input s4
+V5s s5 vm input s5
+V6s s6 vm input s6
+RA1 s1 na 100k
+RA2 s2 na 100k
+RA3 s3 na 100k
+RB4 s4 nbb 100k
+RB5 s5 nbb 100k
+RB6 s6 nbb 100k
+RLA na vm 22k
+RLB nbb vm 22k
+VN wn vm input wn
+C55 na b3a 47n
+R57 b3a b3 33k
+C71 nbb b3b 47n
+R84 b3b b3 22k
+C70 wn b3c 47n
+R58 b3c b3 22k
+RB3 b3 vm 100k
+RBV vcc b3 470k
+VT trig vm input trig
+D14 trig nenv 1SS53
+C33 nenv vm 1u
+R61 nenv vm 680000.0
+R63 nenv c5 100k
+Q5 c5 b5 vm 2SC945
+VCL clv vm input closed
+R60 clv b5 330k
+C32 b5 vm 4.7n
+R59 b5 vm 1meg
+R29 nenv b4 1k
+Q4 vcc b4 e4 2SC945
+R62 e4 vm 22k
+R32 e4 col3 33k
+Q3 col3 b3 e3 2SC945
+R86 e3 vm 100
+C56 col3 vm 1n
+C12 col3 h1 1.5n
+C13 h1 b7 1.5n
+R34 h1 e7 22k
+R65 vcc b7 100k
+R66 b7 vm 100k
+Q7 vcc b7 e7 2SC945
+R64 e7 vm 22k
+C35 e7 o7 10n
+R69 o7 mix 6.8k
+C10 col3 h2 2.2n
+C11 h2 b6 2.2n
+R33 h2 e6 4.7k
+R31 vcc b6 100k
+R30 b6 vm 100k
+Q6 vcc b6 e6 2SC945
+R67 e6 vm 22k
+C34 e6 o6 10n
+R68 o6 mix 15k
+RMIX mix vm 10k
+CLP mix vm 3.3n
+.output out mix vm
