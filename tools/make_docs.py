@@ -31,11 +31,11 @@ import sys
 MAKE_MANUAL = '--history-only' not in sys.argv   # the manual is remade with every build
 doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
                         title='Diode 77 Manual', author='Transistor Labs')
-if MAKE_MANUAL: doc.build(story, onFirstPage=page, onLaterPages=page)
+if MAKE_MANUAL: doc.build(story, onFirstPage=cover, onLaterPages=page)   # page 1: the cover
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
         chapter('Version 0.1.12',
-            Paragraph('- The complete user manual.', B)),
+            Paragraph('- The complete user manual, with a cover.', B)),
         chapter('Version 0.1.11',
             Paragraph('- Fixed: when the host looped back (for example Ableton Live with its loop on) or its playhead was moved back, the sequencer went silent '
                       'and a newly chosen pattern never started. It now carries on from the new position. The same goes for switching between the host clock and START/STOP.<br/>'

@@ -3,10 +3,9 @@
 
 def keys(*rows): return table(rows, [42 * mm, 128 * mm])
 
+from reportlab.platypus import PageBreak
 story = [
-    Paragraph('DIODE 77', T),
-    Paragraph(f'Programmable rhythm composer - user manual - version {VERSION}', ParagraphStyle('sub', parent=B, textColor=GOLD, fontSize=12)),
-    Spacer(1, 6), img('manual/overview.png'), Spacer(1, 4),
+    Spacer(1, 1), PageBreak(),   # page 1 is the cover, drawn by cover() below
 
     chapter('Introduction',
         Paragraph('Diode 77 by Transistor Labs recreates the Korg KPR-77 Programmable Rhythm composer of 1983. Its eight instruments - bass drum, snare drum, '
@@ -38,7 +37,8 @@ story = [
                   '4. The installer opens normally. You only need to do this once for each installer.', B),
         Paragraph('On older macOS versions you can also Control-click (right-click) the .pkg, choose <b>Open</b> and confirm.', B)),
 
-    chapter('The panel at a glance', Paragraph('The numbers refer to the picture on the first page.', B),
+    img('manual/overview.png'), Spacer(1, 2),
+    chapter('The panel at a glance', Paragraph('The numbers refer to the picture above.', B),
         table([['', 'Control', 'What it does'],
                ['1', 'LCD', 'Shows the pattern as step bars, and a readout with the pattern, instrument, values and messages.'],
                ['2', 'LIGHT / LOCK / METRO', 'LCD backlight; parameter-lock mode; metronome on or off (WRITE mode). A red lamp shows a button is on.'],
@@ -192,3 +192,37 @@ story = [
         Paragraph('Diode 77 is free software: its source code is available under the GNU Affero General Public License v3. It includes the Lemus circuit engine, '
                   'by Lemus, under the same licence. Korg and KPR-77 are trademarks of their owner; Diode 77 is not affiliated with or endorsed by Korg.', B)),
 ]
+
+
+def cover(c, d):
+    """The cover: the dark panel colour, the Transistor Labs logo, the title, the panel and the version."""
+    import math
+    from reportlab.lib.colors import HexColor
+    W, H = A4
+    c.saveState()
+    c.setFillColor(HexColor('#1e1e20')); c.rect(0, 0, W, H, stroke=0, fill=1)
+    c.setFillColor(HexColor('#e8dcc0')); c.rect(0, 0, W, 34 * mm, stroke=0, fill=1)            # the cream lower deck
+    c.setFillColor(HexColor('#1c2a4a')); c.rect(0, 34 * mm, W, 3 * mm, stroke=0, fill=1)       # navy strip
+    # logo: hexagon with TR, and the wordmark
+    cx, cy, r = 30 * mm, H - 34 * mm, 9 * mm
+    c.setStrokeColor(HexColor('#e8662a')); c.setLineWidth(2.2)
+    pts = [(cx + r * math.cos(math.radians(60 * i + 30)), cy + r * math.sin(math.radians(60 * i + 30))) for i in range(6)]
+    pth = c.beginPath(); pth.moveTo(*pts[0])
+    for p in pts[1:]: pth.lineTo(*p)
+    pth.close(); c.drawPath(pth, stroke=1, fill=0)
+    c.setFillColor(HexColor('#e8662a')); c.setFont('Helvetica-Bold', 15); c.drawCentredString(cx, cy - 5, 'TR')
+    c.setFillColor(HexColor('#e8e2d2')); c.setFont('Helvetica-Bold', 17); c.drawString(cx + 14 * mm, cy - 6, 'TRANSISTOR LABS')
+    # title
+    c.setFillColor(HexColor('#e8662a')); c.setFont('Helvetica-Bold', 64); c.drawString(20 * mm, H - 82 * mm, 'DIODE 77')
+    c.setFillColor(HexColor('#e8e2d2')); c.setFont('Helvetica-Bold', 17); c.drawString(21 * mm, H - 94 * mm, 'PROGRAMMABLE RHYTHM COMPOSER')
+    c.setFillColor(HexColor('#b8a27a')); c.setFont('Helvetica', 13); c.drawString(21 * mm, H - 104 * mm, 'User manual')
+    # the panel
+    from reportlab.lib.utils import ImageReader
+    ir = ImageReader(str(root / 'docs' / 'panel_faders.png')); iw, ih = ir.getSize()
+    w = W - 30 * mm; h = w * ih / iw
+    c.drawImage(ir, 15 * mm, H - 120 * mm - h, w, h)
+    # version and store
+    c.setFillColor(HexColor('#1e1e20')); c.setFont('Helvetica-Bold', 14); c.drawString(20 * mm, 20 * mm, f'Version {VERSION}')
+    c.setFont('Helvetica', 10); c.drawString(20 * mm, 13 * mm, 'AU - VST3 - LV2 - Standalone    macOS - Windows - Linux')
+    c.drawRightString(W - 20 * mm, 20 * mm, 'ticcoross.gumroad.com'); c.drawRightString(W - 20 * mm, 13 * mm, 'ticcoross@gmail.com')
+    c.restoreState()
