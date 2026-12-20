@@ -381,6 +381,23 @@ void Sequencer::process (double beat, double bps, int n, bool hostRunning, bool 
             lastGlobal = (long long) std::ceil (b * spb - 1e-7) - 1;
             lastRes = spb;
         }
+        else
+        {
+            // the clock jumped back (the host's loop or a move of its playhead), or changed from the host to the
+            // internal TEMPO clock or back: carry on from here instead of waiting for the old position to come again
+            const long long gStart = (long long) std::ceil (b * spb - 1e-7);
+            if (gStart < lastGlobal || hostRunning != lastClockHost)
+            {
+                lastGlobal = gStart - 1;
+                if (hostRunning && ! inSong())
+                {
+                    const int L = patterns[(size_t) playing].length;
+                    counter = (int) ((gStart % L + L) % L);
+                }
+                lastBeat = (long long) std::ceil (b - 1e-7) - 1;
+            }
+        }
+        lastClockHost = hostRunning;
         wasRunning = true;
 
         const double end = b + bps * n;
@@ -445,6 +462,8 @@ void Sequencer::makeDisplay (SeqDisplay& d, bool write)
     }
     if (d.lockStep >= 0 && d.lockStep < kMaxSteps) d.stepLocks = p.locks[(size_t) d.lockStep];
     else d.stepLocks.fill (kNoLock);
+    if (running && ! songDone && playStep >= 0 && playStep < kMaxSteps) d.playLocks = patterns[(size_t) playing].locks[(size_t) playStep];
+    else d.playLocks.fill (kNoLock);
     if (d.lockMode) d.cursor = cursor;
 
     if (msgSamples > 0) { put (d.line1, msg1); put (d.line2, msg2); return; }

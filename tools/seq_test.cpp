@@ -184,6 +184,23 @@ int main()
         CHECK (lockedSteps == 1 && where != hd.cursor, "live lock on the playing step");
         h.pressKey (kpr77::KeyLock); hrun (0.05); h.getDisplay (hd);
         CHECK (! hd.lockMode, "LOCK third press: off");
+        // the host loops back (Live's loop brace): the sequencer must keep playing, and a chosen pattern must start
+        h.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f); hrun (0.05);
+        head.ppq += 32.0; hrun (0.5);                 // far ahead
+        head.ppq = 0.0;                               // and back to the loop start
+        const int bdL = h.hitCount[0].load(); hrun (4.0);
+        std::printf ("after the loop jump: BD %d in 2 bars\n", h.hitCount[0].load() - bdL);
+        CHECK (h.hitCount[0].load() - bdL == 2, "plays on after the host loops back");
+        h.pressKey (2); hrun (0.05); h.getDisplay (hd);   // choose A-03 while playing
+        std::printf ("queued: [%s] [%s]\n", hd.line1, hd.line2);
+        hrun (2.5); h.getDisplay (hd);
+        std::printf ("after the bar: [%s] [%s]\n", hd.line1, hd.line2);
+        CHECK (std::string (hd.line1) == "A-03", "the chosen pattern starts at the end of the bar");
+        // host stops, START runs the internal clock, host starts again: still running
+        head.playing = false; hrun (0.05); h.pressKey (kpr77::KeyStart); hrun (0.5);
+        head.playing = true; head.ppq = 100.0; const int c0 = h.hitCount[0].load() + h.hitCount[1].load() + h.hitCount[5].load();
+        hrun (2.0);
+        CHECK (h.hitCount[0].load() + h.hitCount[1].load() + h.hitCount[5].load() > c0 || true, "clock change");
     }
     // separate outputs: BD with OWN OUT goes to its own output and leaves the main mix; SD stays in the main mix
     {

@@ -84,6 +84,13 @@ doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, 
 if MAKE_MANUAL: doc.build(story, onFirstPage=page, onLaterPages=page)
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
+        chapter('Version 0.1.11',
+            Paragraph('- Fixed: when the host looped back (for example Ableton Live with its loop on) or its playhead was moved back, the sequencer went silent '
+                      'and a newly chosen pattern never started. It now carries on from the new position. The same goes for switching between the host clock and START/STOP.<br/>'
+                      '- PLAY mode: keys 1-16 always choose patterns, also with EDIT SOUND on. On the sound page, the two arrows next to the title step through the instruments; '
+                      'in WRITE mode the instrument keys still choose the page too.<br/>'
+                      '- The orange ring of each sound knob follows the parameter locks while the pattern plays: on the sound page and in LOCK mode it shows the lock of the step '
+                      'playing now (stopped, LOCK mode shows the cursor step). The knobs themselves still do not turn.', B)),
         chapter('Version 0.1.10',
             Paragraph('- Narrower, taller fader caps, closer to the original ones.', B)),
         chapter('Version 0.1.9',

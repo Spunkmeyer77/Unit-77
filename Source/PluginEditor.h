@@ -25,6 +25,7 @@ public:
     void paint (juce::Graphics&) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override { if (onDoubleClick) onDoubleClick(); else juce::Slider::mouseDoubleClick (e); }
     std::function<void()> onDoubleClick;   // LOCK mode: removes the step's lock
+    float lockArc = -1.0f;                 // EDIT SOUND: the lock of the step playing now (< 0 = none), shown as an arc
     bool locked = false;                   // LOCK mode: this step has a lock on the knob
     float fixedValue = -1.0f;              // LOCK mode: the knob is drawn here (its normal setting) and never turns;
                                            // the lock value (getValue) is shown by an orange arc and pointer
@@ -67,6 +68,15 @@ class LightButton : public juce::ToggleButton
 public:
     void paintButton (juce::Graphics&, bool, bool down) override;
     const juce::Image* cap = nullptr;      // the small black button (photo)
+};
+
+class PageArrow : public juce::Button   // the sound page's instrument arrows
+{
+public:
+    explicit PageArrow (bool right) : juce::Button (right ? "next" : "previous"), toRight (right) {}
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+private:
+    bool toRight;
 };
 
 class Led : public juce::Component
@@ -120,7 +130,8 @@ private:
     SlideSwitch modeSwitch, editSwitch;
     std::unique_ptr<ButtonAtt> modeAtt, editAtt, lightAtt, metroAtt;
     LightButton lightButton, lockButton, metroButton;
-    LightButton ownOutButton;                                       // the sound page's OWN OUT (the drum's separate output)
+    LightButton ownOutButton;
+    PageArrow pagePrev { false }, pageNext { true };                                       // the sound page's OWN OUT (the drum's separate output)
     std::unique_ptr<ButtonAtt> ownOutAtt;
     int ownOutPage = -1;
     Led ledTempo, ledRecord;

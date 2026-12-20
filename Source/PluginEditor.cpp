@@ -90,9 +90,10 @@ void KnobSlider::paint (juce::Graphics& g)
     g.setOpacity (1.0f);
     g.drawImageTransformed (img.knob, juce::AffineTransform::translation (-img.knob.getWidth() * 0.5f, -img.knob.getHeight() * 0.5f)
                                           .rotated (angle).scaled (s).translated (c.x, c.y), false);
-    if (lockStyle && (locked || isMouseButtonDown()))   // the lock: an arc from the normal setting to the locked value, and a pointer
+    const bool lockMarker = lockStyle ? (locked || isMouseButtonDown()) : lockArc >= 0.0f;
+    if (lockMarker)   // the lock: an arc from the knob's setting to the locked value, and a pointer
     {
-        const float lockAngle = juce::jmap ((float) valueToProportionOfLength (getValue()), -2.35f, 2.35f);
+        const float lockAngle = juce::jmap (lockStyle ? (float) valueToProportionOfLength (getValue()) : lockArc, -2.35f, 2.35f);
         const float r = d * 0.5f - juce::jmax (2.0f, d * 0.03f), w = juce::jmax (2.5f, d * 0.045f);
         juce::Path arc;
         arc.addCentredArc (c.x, c.y, r, r, 0.0f, juce::jmin (angle, lockAngle), juce::jmax (angle, lockAngle) + 0.001f, true);
@@ -179,6 +180,16 @@ void LightButton::paintButton (juce::Graphics& g, bool, bool down)
         g.setColour (juce::Colour (0x55ff3a20)); g.fillRoundedRectangle (lamp.expanded (3, 2), 3);
         g.setColour (juce::Colour (0xffff4a2d)); g.fillRoundedRectangle (lamp, 2);
     }
+}
+
+void PageArrow::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    const auto b = getLocalBounds().toFloat().reduced (getHeight() * 0.18f);
+    juce::Path t;
+    if (toRight) t.addTriangle (b.getX(), b.getY(), b.getRight(), b.getCentreY(), b.getX(), b.getBottom());
+    else         t.addTriangle (b.getRight(), b.getY(), b.getX(), b.getCentreY(), b.getRight(), b.getBottom());
+    g.setColour (kGold.withAlpha (down ? 1.0f : (over ? 0.95f : 0.75f)));
+    g.fillPath (t);
 }
 
 void Led::paint (juce::Graphics& g)
@@ -308,6 +319,15 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
     lightAtt = std::make_unique<ButtonAtt> (prm, "light", lightButton);
     addAndMakeVisible (lockButton); addAndMakeVisible (metroButton);
     addChildComponent (ownOutButton);
+    addChildComponent (pagePrev); addChildComponent (pageNext);
+    auto stepPage = [this] (int dir)
+    {
+        soundPage = (soundPage + dir + 9) % 9;
+        proc.params.state.setProperty ("soundPage", soundPage, nullptr);
+        showPage();
+    };
+    pagePrev.onClick = [stepPage] { stepPage (-1); };
+    pageNext.onClick = [stepPage] { stepPage (1); };
     metroAtt = std::make_unique<ButtonAtt> (prm, "metronome", metroButton);
     lockButton.setClickingTogglesState (false);   // lit from the sequencer's LOCK mode
     lockButton.onClick = [this]
@@ -418,6 +438,12 @@ void Diode77Editor::applyAnim()
             if (show) { kn->setAlpha (knobAlpha); kn->setTransform (juce::AffineTransform::translation (0.0f, drop)); }
         }
     }
+    for (auto* a : { (juce::Component*) &pagePrev, (juce::Component*) &pageNext })
+    {
+        a->setVisible (anim > 0.0f);
+        a->setAlpha (juce::jlimit (0.0f, 1.0f, (e - 0.35f) / 0.65f));
+        a->setTransform (juce::AffineTransform::translation (0.0f, drop));
+    }
     const bool outShown = anim > 0.0f && kPageOut[soundPage] >= 0;
     ownOutButton.setVisible (outShown);
     if (outShown) { ownOutButton.setAlpha (knobAlpha); ownOutButton.setTransform (juce::AffineTransform::translation (0.0f, drop)); }
@@ -428,13 +454,13 @@ void Diode77Editor::keyPressed (int i)
     // EDIT SOUND: keys 1-16 choose the instrument and only play its sound (no pattern change, no writing);
     // the ACCENT keys show the accent / metal page
     // (in WRITE mode they still write, as always; in PLAY mode they only play the sound, no pattern change)
-    if (i < 16 && editSwitch.getToggleState())
+    // In PLAY mode they choose patterns as always; the arrows on the sound page step through the instruments.
+    if (i < 16 && editSwitch.getToggleState() && ! modeSwitch.getToggleState())
     {
         const int v = i < 8 ? kRow1Voice[i] : kRow2Voice[i - 8];
         soundPage = v < 0 ? 8 : kVoicePage[v];
         proc.params.state.setProperty ("soundPage", soundPage, nullptr);   // reopens on this page
         showPage();
-        if (modeSwitch.getToggleState()) { if (v >= 0) proc.pressKey (kpr77::KeyAudition + v); return; }
     }
     proc.pressKey (i);   // the sequencer decides what the key does (plays, writes, selects...)
 }
@@ -464,6 +490,15 @@ void Diode77Editor::timerCallback()
         if (lockButton.getToggleState() != lamp) lockButton.setToggleState (lamp, juce::dontSendNotification);
     }
 
+    // EDIT SOUND (not LOCK): each knob's ring shows the lock of the step playing now
+    if (! lockShown && editSwitch.getToggleState())
+        for (int k : knobsOf (soundPage))
+        {
+            auto& kn = *soundKnobs[(size_t) k];
+            const uint8_t lv = d.playLocks[(size_t) k];
+            const float a = lv == kpr77::kNoLock ? -1.0f : lv / 254.0f;
+            if (kn.lockArc != a) { kn.lockArc = a; kn.repaint(); }
+        }
     // LOCK mode: the knobs show and edit the locks of the cursor step (or the playing step)
     if (d.lockMode != lockShown)
     {
@@ -478,7 +513,8 @@ void Diode77Editor::timerCallback()
         for (int k : knobsOf (soundPage))
         {
             auto& kn = *lockKnobs[(size_t) k];
-            const uint8_t lv = d.lockStep >= 0 ? d.stepLocks[(size_t) k] : kpr77::kNoLock;
+            // while the pattern runs, the ring follows the locks of the step playing now; stopped, the cursor step's
+            const uint8_t lv = d.running ? d.playLocks[(size_t) k] : (d.lockStep >= 0 ? d.stepLocks[(size_t) k] : kpr77::kNoLock);
             const bool isLocked = lv != kpr77::kNoLock;
             const float normal = (float) soundKnobs[(size_t) k]->getValue();
             bool dirty = false;
@@ -556,7 +592,7 @@ void Diode77Editor::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff101012)); g.drawRoundedRectangle (area.reduced (4 * k), 6 * k, 2 * k);
         g.setColour (kGold);
         g.setFont (juce::FontOptions (img.inter).withHeight (24 * k));
-        g.drawText (juce::String (lockShown ? "PARAMETER LOCK  -  " : "EDIT SOUND  -  ") + kPageName[soundPage], area.withHeight (44 * k).reduced (18 * k, 0), juce::Justification::centredLeft);
+        g.drawText (juce::String (lockShown ? "PARAMETER LOCK  -  " : "EDIT SOUND  -  ") + kPageName[soundPage], area.withHeight (44 * k).withTrimmedLeft (88 * k).withTrimmedRight (18 * k), juce::Justification::centredLeft);
         if (kPageOut[soundPage] >= 0)   // OWN OUT: this drum on its own output in the host, out of the main mix
         {
             g.setColour (kCream.withAlpha (0.25f + 0.75f * pageFade));
@@ -608,6 +644,8 @@ void Diode77Editor::resized()
         lockKnobs[(size_t) mine[i]]->setBounds (soundKnobs[(size_t) mine[i]]->getBounds());
     }
     ownOutButton.setBounds (at (kFaderAreaX + kFaderAreaW - 52, kFaderAreaY + 26, 50, 28));
+    pagePrev.setBounds (at (kFaderAreaX + 32, kFaderAreaY + 26, 30, 30));
+    pageNext.setBounds (at (kFaderAreaX + 64, kFaderAreaY + 26, 30, 30));
     modeSwitch.setBounds (at (kModeSwitch.x, kModeSwitch.y, kSwitchW, kSwitchH));
     editSwitch.setBounds (at (kEditSwitch.x, kEditSwitch.y, kSwitchW, kSwitchH));
     lightButton.setBounds (at (kLightButton.x, kLightButton.y, kLightW, kLightH));

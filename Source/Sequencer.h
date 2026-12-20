@@ -60,7 +60,8 @@ struct SeqDisplay
     bool lockLive = false;   // LOCK LIVE: while running, knob turns lock the playing step
     int lockKnob = 0, lockStep = -1;
     std::array<float, kMaxSteps> lane {};            // < 0 = no lock
-    std::array<uint8_t, kLockKnobs> stepLocks {};    // the locks of lockStep (the cursor, or the playing step)
+    std::array<uint8_t, kLockKnobs> stepLocks {};    // the locks of lockStep (the cursor step)
+    std::array<uint8_t, kLockKnobs> playLocks {};    // the locks of the step playing now (all kNoLock when stopped)
 };
 
 class Sequencer
@@ -101,7 +102,7 @@ private:
     int playStep = -1;
     long long lastGlobal = -1;
     int lastRes = -1;
-    bool running = false, internalRun = false, wasRunning = false;
+    bool running = false, internalRun = false, wasRunning = false, lastClockHost = false;
     double internalBeat = 0;
     long long lastBeat = -1;
 
