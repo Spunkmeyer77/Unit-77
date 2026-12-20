@@ -76,13 +76,25 @@ text('PROGRAMMABLE RHYTHM', 432, 352, F(17), anchor='lm')
 # --- lower deck: headers on the navy bars
 for t, x in [('BASIC BANK', 575), ('FUNC SET', 1169), ('GROUP', 1407), ('CHAIN BANK', 1703), ('BASIC', 1882)]:
     text(t, x, 417, F(18))
-# instrument strips between the key rows (keys 1-8 above, 9-16 below): repainted a little taller for their legends
-for (t, b) in [(541, 559), (566, 584)]:
-    d.rectangle([s(72), s(t), s(1074), s(b)], fill=(216, 204, 183, 255))
-    d.line([s(72), s(b) + s(1), s(1074), s(b) + s(1)], fill=(10, 14, 30, 255), width=round(s(1.5)))
-for k, (a, b) in enumerate([('ACCENT', 'BASS DRUM'), ('CYM / CLPS', 'SNARE DRUM'), ('OPEN HH', 'CLOSED HH'), ('HIGH TOM', 'LOW TOM')]):
-    x = (115 + 246) / 2 + k * (445 - 180.5)
-    text(a, x, 550.5, F(12.5), fill=green); text(b, x, 575.5, F(12.5), fill=green)
+# instrument strips between the key rows, one per key pair like the original (keys 1-8 above, 9-16 below);
+# the empty panel's continuous strips are covered with the navy below the keys first
+band = bg.crop((round(s(60)), round(s(684)), round(s(1090)), round(s(734))))
+bg.paste(band, (round(s(60)), round(s(539))))
+d = ImageDraw.Draw(bg)
+holes = [(74, 156), (206, 287), (339, 419), (470, 552), (601, 683), (731, 812), (861, 943), (991, 1072)]
+stripcol = (216, 204, 183, 255)
+def strip(l, t, r, b, label, y=None):
+    d.rectangle([s(l), s(t), s(r), s(b)], fill=stripcol)
+    if label: text(label, (l + r) / 2, (t + b) / 2 + 0.5 if y is None else y, F(12.5), fill=green)
+for k, (a, b) in enumerate([('ACCENT', 'BASS DRUM'), (None, 'SNARE DRUM'), ('OPEN HH', 'CLOSED HH'), ('HIGH TOM', 'LOW TOM')]):
+    L, R = holes[2 * k][0] - 2, holes[2 * k + 1][1] + 2
+    if a: strip(L, 536, R, 551, a)
+    else:   # CYM / CLPS: one strip that steps down in the middle, CYM on the left, CLPS on the right
+        m = (L + R) / 2
+        d.polygon([(s(L), s(533)), (s(m - 10), s(533)), (s(m + 6), s(541)), (s(R), s(541)), (s(R), s(555)), (s(m + 2), s(555)),
+                   (s(m - 14), s(547)), (s(L), s(547))], fill=stripcol)
+        text('CYM', (L + m - 10) / 2, 540.5, F(12.5), fill=green); text('CLPS', (m + 6 + R) / 2, 548.5, F(12.5), fill=green)
+    strip(L, 574, R, 589, b)
 # under keys 11-16
 for x, t in zip([380, 512, 642, 772], ['\u2669 = 4', '\u2669 = 6', '\u2669 = 8', '\u2669 = 12']): text(t, x, 699, DJ(15), fill=yel)
 text('\u00a7  \u2016:', 772, 722, DJ(13), fill=yel)
