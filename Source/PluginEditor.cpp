@@ -164,6 +164,32 @@ void SlideSwitch::paintButton (juce::Graphics& g, bool, bool)
     if (nub != nullptr && nub->isValid()) { g.setOpacity (1.0f); g.drawImage (*nub, r); }
 }
 
+ModeSwitch::ModeSwitch (juce::RangedAudioParameter& p, const juce::Image& nubImage)
+    : nub (nubImage), attachment (p, [this] (float v) { pos = juce::jlimit (0, 2, juce::roundToInt (v)); repaint(); })
+{
+    attachment.sendInitialUpdate();
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+void ModeSwitch::setFrom (const juce::MouseEvent& e)
+{
+    const int p = juce::jlimit (0, 2, (int) (e.position.x / (float) getWidth() * 3.0f));
+    if (p != pos) attachment.setValueAsCompleteGesture ((float) p);
+}
+
+void ModeSwitch::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat();
+    const float nw = b.getHeight() * (layout::kSwitchNubW / layout::kSwitchH);
+    const float nh = nub.isValid() ? nw * nub.getHeight() / (float) nub.getWidth() : b.getHeight() * 0.7f;
+    const float inset = b.getHeight() * 0.08f;
+    const float x0 = b.getX() + inset + nw * 0.5f, x1 = b.getRight() - inset - nw * 0.5f;
+    const float cx = x0 + (x1 - x0) * 0.5f * (float) pos;
+    const juce::Rectangle<float> r (cx - nw * 0.5f, b.getCentreY() - nh * 0.5f, nw, nh);
+    g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRoundedRectangle (r.translated (nw * 0.04f, nh * 0.08f), nh * 0.15f);
+    if (nub.isValid()) { g.setOpacity (1.0f); g.drawImage (nub, r); }
+}
+
 void LightButton::paintButton (juce::Graphics& g, bool, bool down)
 {
     const auto b = getLocalBounds().toFloat().reduced (1);
@@ -311,10 +337,10 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
     }
     touchedKnob = -1; touchTimer = 0;   // the attachments set the values above; nothing was touched yet
 
-    addAndMakeVisible (modeSwitch); addAndMakeVisible (editSwitch); addAndMakeVisible (lightButton);
-    modeSwitch.nub = editSwitch.nub = &img.switchNub;
+    modeSwitch = std::make_unique<ModeSwitch> (*prm.getParameter ("mode"), img.switchNub);
+    addAndMakeVisible (*modeSwitch); addAndMakeVisible (editSwitch); addAndMakeVisible (lightButton);
+    editSwitch.nub = &img.switchNub;
     lightButton.cap = lockButton.cap = metroButton.cap = ownOutButton.cap = &img.buttonBlack;
-    modeAtt = std::make_unique<ButtonAtt> (prm, "modePlay", modeSwitch);
     editAtt = std::make_unique<ButtonAtt> (prm, "editSound", editSwitch);
     lightAtt = std::make_unique<ButtonAtt> (prm, "light", lightButton);
     addAndMakeVisible (lockButton); addAndMakeVisible (metroButton);
@@ -332,8 +358,8 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
     lockButton.setClickingTogglesState (false);   // lit from the sequencer's LOCK mode
     lockButton.onClick = [this]
     {
-        if (modeSwitch.getToggleState())   // LOCK works in WRITE mode: go there
-            if (auto* p = proc.params.getParameter ("modePlay")) p->setValueNotifyingHost (0.0f);
+        if (! isWrite())   // LOCK works in WRITE mode: go there
+            if (auto* p = proc.params.getParameter ("mode")) p->setValueNotifyingHost (0.0f);
         proc.pressKey (kpr77::KeyLock);
     };
     editSwitch.onStateChange = [this]
@@ -455,7 +481,7 @@ void Diode77Editor::keyPressed (int i)
     // the ACCENT keys show the accent / metal page
     // (in WRITE mode they still write, as always; in PLAY mode they only play the sound, no pattern change)
     // In PLAY mode they choose patterns as always; the arrows on the sound page step through the instruments.
-    if (i < 16 && editSwitch.getToggleState() && ! modeSwitch.getToggleState())
+    if (i < 16 && editSwitch.getToggleState() && ! isPlay())
     {
         const int v = i < 8 ? kRow1Voice[i] : kRow2Voice[i - 8];
         soundPage = v < 0 ? 8 : kVoicePage[v];
@@ -646,7 +672,7 @@ void Diode77Editor::resized()
     ownOutButton.setBounds (at (kFaderAreaX + kFaderAreaW - 52, kFaderAreaY + 26, 50, 28));
     pagePrev.setBounds (at (kFaderAreaX + 32, kFaderAreaY + 26, 30, 30));
     pageNext.setBounds (at (kFaderAreaX + 64, kFaderAreaY + 26, 30, 30));
-    modeSwitch.setBounds (at (kModeSwitch.x, kModeSwitch.y, kSwitchW, kSwitchH));
+    modeSwitch->setBounds (at (kModeSwitch.x, kModeSwitch.y, kModeSwitchW, kSwitchH));
     editSwitch.setBounds (at (kEditSwitch.x, kEditSwitch.y, kSwitchW, kSwitchH));
     lightButton.setBounds (at (kLightButton.x, kLightButton.y, kLightW, kLightH));
     lockButton.setBounds (at (kLockButton.x, kLockButton.y, kLightW, kLightH));

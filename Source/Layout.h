@@ -27,6 +27,7 @@ constexpr float kFaderTop = 179.5, kFaderBottom = 336.0, kFaderCapW = 39.0;   //
 
 constexpr P kModeSwitch {998.9,179.5}, kEditSwitch {998.9,316.7};
 constexpr float kSwitchW = 112.8, kSwitchH = 41.0, kSwitchNubW = 48.7;   // the slot, and the nub's width
+constexpr float kModeSwitchW = 159.0;   // MODE's slot: three positions
 
 constexpr P kLedTempo {913.0,112.8}, kLedRecord {1148.9,112.8};   // the LED windows
 

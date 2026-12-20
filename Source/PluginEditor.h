@@ -63,6 +63,22 @@ public:
     const juce::Image* nub = nullptr;      // the cream nub (photo)
 };
 
+// MODE: a three-position slide switch (WRITE / TRAINING / PLAY) on the "mode" parameter
+class ModeSwitch : public juce::Component
+{
+public:
+    ModeSwitch (juce::RangedAudioParameter& p, const juce::Image& nubImage);
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent& e) override { setFrom (e); }
+    void mouseDrag (const juce::MouseEvent& e) override { setFrom (e); }
+    int position() const { return pos; }   // 0 WRITE, 1 TRAINING, 2 PLAY
+private:
+    void setFrom (const juce::MouseEvent& e);
+    const juce::Image& nub;
+    int pos = 1;
+    juce::ParameterAttachment attachment;
+};
+
 class LightButton : public juce::ToggleButton
 {
 public:
@@ -127,8 +143,11 @@ private:
     std::vector<std::unique_ptr<SliderAtt>> soundAtts;
     std::vector<std::unique_ptr<KnobSlider>> lockKnobs;             // LOCK mode: the same knobs, editing the step's locks
     bool lockShown = false, updatingLocks = false;
-    SlideSwitch modeSwitch, editSwitch;
-    std::unique_ptr<ButtonAtt> modeAtt, editAtt, lightAtt, metroAtt;
+    std::unique_ptr<ModeSwitch> modeSwitch;
+    SlideSwitch editSwitch;
+    bool isPlay() const { return modeSwitch->position() == 2; }
+    bool isWrite() const { return modeSwitch->position() == 0; }
+    std::unique_ptr<ButtonAtt> editAtt, lightAtt, metroAtt;
     LightButton lightButton, lockButton, metroButton;
     LightButton ownOutButton;
     PageArrow pagePrev { false }, pageNext { true };                                       // the sound page's OWN OUT (the drum's separate output)

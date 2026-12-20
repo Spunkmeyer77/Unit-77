@@ -90,7 +90,9 @@ hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('su
                       '- PLAY mode: keys 1-16 always choose patterns, also with EDIT SOUND on. On the sound page, the two arrows next to the title step through the instruments; '
                       'in WRITE mode the instrument keys still choose the page too.<br/>'
                       '- The orange ring of each sound knob follows the parameter locks while the pattern plays: on the sound page and in LOCK mode it shows the lock of the step '
-                      'playing now (stopped, LOCK mode shows the cursor step). The knobs themselves still do not turn.', B)),
+                      'playing now (stopped, LOCK mode shows the cursor step). The knobs themselves still do not turn.<br/>'
+                      '- MODE has three positions: WRITE, TRAIN and PLAY. TRAIN (training, as on the original) is where a new Diode 77 starts: keys 1-16 just play their sounds '
+                      '(ACCENT keys arm the accent), nothing is written and the pattern does not change. The sequencer can run along in TRAIN.', B)),
         chapter('Version 0.1.10',
             Paragraph('- Narrower, taller fader caps, closer to the original ones.', B)),
         chapter('Version 0.1.9',

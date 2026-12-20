@@ -107,6 +107,14 @@ void Sequencer::key (int k, bool write, std::array<Event, kMaxEvents>& ev, int& 
             else if (n == 15) { tomFlam = ! tomFlam; message ("FLAM", tomFlam ? "ON" : "OFF"); }
             return;
         }
+        if (train && ! write)   // TRAINING: the keys play their sounds (ACCENT keys arm the accent)
+        {
+            const int v = kKeyVoice[n];
+            if (v < 0) { accentArmed = ! accentArmed; return; }
+            keyVoice = v; viewVoice = v;
+            if (nev < kMaxEvents) ev[(size_t) nev++] = { 0, v, accentArmed };
+            return;
+        }
         if (write && inSong())   // writing a song: keys 1-16 choose the pattern of the next bar
         {
             number = n;
@@ -451,6 +459,7 @@ void Sequencer::makeDisplay (SeqDisplay& d, bool write)
     d.accentArmed = accentArmed; d.funcArmed = funcArmed; d.eraseArmed = eraseArmed;
     d.basicArmed = basicArmed; d.barSelect = barSelArmed;
     d.running = running; d.basicView = viewVoice < 0 || ! write; d.keyVoice = keyVoice;
+    d.train = train && ! write;
     d.lockMode = lockMode != 0 && write && ! song;
     d.lockLive = d.lockMode && lockMode == 2;
     d.lockKnob = lockKnob;
@@ -495,6 +504,7 @@ void Sequencer::makeDisplay (SeqDisplay& d, bool write)
         else if (write) put (d.line2, "ALL");
         else std::snprintf (d.line2, 16, "LEN %d", (int) p.length);
     }
+    if (d.train && ! song && queued < 0) { if (keyVoice >= 0 || viewVoice >= 0) put (d.line2, kInstName[keyVoice >= 0 ? keyVoice : viewVoice]); else put (d.line2, "TRAIN"); }
     if (basicArmed) put (d.line2, write ? "VIEW" : (cmbnPick >= 0 ? "CMBN-" : "BASIC"));
     if (barSelArmed) { put (d.line1, "SELECT"); if (barDigits > 0) barText (d.line2, barDigits - 1); else put (d.line2, "BAR"); }
     if (d.lockMode && msgSamples <= 0 && ! basicArmed && ! barSelArmed) put (d.line2, lockMode == 2 ? "LIVE" : "LOCK");

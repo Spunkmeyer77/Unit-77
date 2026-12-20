@@ -88,7 +88,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout Diode77Processor::layout()
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "clapAndCymbal", 1 }, "Clap + Cymbal", false));
     l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "tempo", 1 }, "Tempo",
                                                         juce::NormalisableRange<float> (40.0f, 250.0f, 0.1f), 120.0f));
-    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "modePlay", 1 }, "Mode Play", true));
+    // MODE: WRITE (write patterns), TRAINING (the keys play the sounds - the default, so a new instance plays at once), PLAY (choose patterns)
+    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "mode", 1 }, "Mode", juce::StringArray { "Write", "Training", "Play" }, 1));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "editSound", 1 }, "Edit Sound", false));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "light", 1 }, "LCD Light", false));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "metronome", 1 }, "Metronome", false));
@@ -105,7 +106,7 @@ Diode77Processor::Diode77Processor()
     for (int f = 0; f < kpr77::kNumFaders; ++f) faderParams[(size_t) f] = params.getRawParameterValue (kFaderIds[f]);
     volumeParam = params.getRawParameterValue ("volume");
     bothParam = params.getRawParameterValue ("clapAndCymbal");
-    modeParam = params.getRawParameterValue ("modePlay");
+    modeParam = params.getRawParameterValue ("mode");
     tempoParam = params.getRawParameterValue ("tempo");
     for (int o = 0; o < kNumOuts; ++o) outParams[(size_t) o] = params.getRawParameterValue (kOutIds[o]);
     seq.makeDisplay (display, false);   // the LCD shows A-01 before any audio runs
@@ -159,7 +160,9 @@ void Diode77Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     pullParams();
     const int n = buffer.getNumSamples();
     const double sr = getSampleRate();
-    const bool write = modeParam->load() < 0.5f;
+    const int modeIndex = juce::roundToInt (modeParam->load());
+    const bool write = modeIndex == 0;
+    seq.train = modeIndex == 1;
 
     // the host's position and tempo, or the TEMPO knob's when the host is stopped
     double bpm = tempoParam->load();

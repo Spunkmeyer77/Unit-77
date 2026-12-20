@@ -15,8 +15,15 @@ int main()
     auto hits = [&] (int v) { return p.hitCount[(size_t) v].load(); };
     auto show = [&] { kpr77::SeqDisplay d; p.getDisplay (d); std::printf ("LCD [%s] [%s] len %d hits %08x cursor %d play %d\n", d.line1, d.line2, d.length, d.hits, d.cursor, d.playStep); return d; };
 
+    // a new instance starts in TRAINING: the keys play their sounds straight away
+    {
+        const int b0 = hits (0); p.pressKey (8); run (0.05);
+        kpr77::SeqDisplay t; p.getDisplay (t);
+        std::printf ("TRAINING: BD hits %d, LCD [%s] [%s]\n", hits (0) - b0, t.line1, t.line2);
+        CHECK (hits (0) - b0 == 1 && t.hits == 0, "TRAINING plays without writing");
+    }
     // WRITE mode, stopped: step-write a beat on A-01
-    p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f);
+    p.params.getParameter ("mode")->setValueNotifyingHost (0.0f);
     run (0.05);
     auto key = [&] (int k) { p.pressKey (k); run (0.02); };
     // step entry: a key writes on the cursor step and moves to the next one; STEP UP skips a step
@@ -26,7 +33,7 @@ int main()
     auto d = show();
     CHECK (d.hits == 0x5555u, "closed hat view %08x", d.hits);
     // PLAY mode, START: one bar at 120 BPM = 2 s
-    p.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f);
+    p.params.getParameter ("mode")->setValueNotifyingHost (1.0f);
     run (0.05);
     const int bd0 = hits (0), sd0 = hits (1), ch0 = hits (5), mt0 = hits (8);
     p.pressKey (kpr77::KeyStart);
@@ -39,7 +46,7 @@ int main()
     p.pressKey (kpr77::KeyStart); run (0.1);
 
     // pattern length: FUNC + 2 = 8 steps -> BD on 0 and 4 every 8 steps
-    p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f);
+    p.params.getParameter ("mode")->setValueNotifyingHost (0.0f);
     p.params.getParameter ("metronome")->setValueNotifyingHost (1.0f);
     key (kpr77::KeyFunc); key (1);
     d = show();
@@ -68,20 +75,20 @@ int main()
     CHECK (e.length == 8, "restored length %d", e.length);
 
     // patterns for songs: A-02 = one BD on step 0 (16 steps), A-03 = one SD on step 0
-    p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f); run (0.05);
+    p.params.getParameter ("mode")->setValueNotifyingHost (0.0f); run (0.05);
     p.pressKey (kpr77::KeyBasic); run (0.02); p.pressKey (kpr77::KeyBasic); run (0.02);   // back to single patterns
-    p.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f); run (0.05);
+    p.params.getParameter ("mode")->setValueNotifyingHost (1.0f); run (0.05);
     key (1);                                                       // PLAY: select A-02
-    p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f); run (0.05);
+    p.params.getParameter ("mode")->setValueNotifyingHost (0.0f); run (0.05);
     key (kpr77::KeyStepUp); for (int i = 0; i < 15; ++i) key (kpr77::KeyStepUp);   // cursor back to 0
     key (8);                                                       // BD at step 0 of A-02
-    p.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f); run (0.05);
+    p.params.getParameter ("mode")->setValueNotifyingHost (1.0f); run (0.05);
     key (2);
-    p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f); run (0.05);
+    p.params.getParameter ("mode")->setValueNotifyingHost (0.0f); run (0.05);
     key (10);                                                      // SD at step 0 of A-03
     d = show();
     // CMBN in PLAY: BASIC + 2 + 3 -> loops A-02, A-03: 4 bars = 8 s -> 2 BD, 2 SD
-    p.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f); run (0.05);
+    p.params.getParameter ("mode")->setValueNotifyingHost (1.0f); run (0.05);
     key (kpr77::KeyBasic); key (1); key (2);
     d = show();
     CHECK (d.cmbn, "CMBN flag");
@@ -90,7 +97,7 @@ int main()
     CHECK (hits (0) - bdA == 2 && hits (1) - sdA == 2, "CMBN: BD %d SD %d", hits (0) - bdA, hits (1) - sdA);
 
     // song A1: A-02, A-03, A-02 with repeat bars 2-2 x2, Fine
-    p.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f); run (0.05);
+    p.params.getParameter ("mode")->setValueNotifyingHost (0.0f); run (0.05);
     key (kpr77::KeyChain1);
     key (1); key (kpr77::KeyChainWrite);      // bar 1 A-02
     key (2); key (kpr77::KeyChainWrite);      // bar 2 A-03
@@ -101,7 +108,7 @@ int main()
     key (kpr77::KeyFunc); key (13);           // ||:
     key (kpr77::KeyFunc); key (14);           // :||
     key (kpr77::KeyFunc); key (1);            // x2
-    p.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f); run (0.05);
+    p.params.getParameter ("mode")->setValueNotifyingHost (1.0f); run (0.05);
     key (kpr77::KeyDC); key (0); key (kpr77::KeyDC);   // start at bar 1
     key (kpr77::KeyFunc); key (15);           // Fine
     d = show();
@@ -115,14 +122,14 @@ int main()
     juce::MemoryBlock st2; p.getStateInformation (st2);
     Diode77Processor r; r.setPlayConfigDetails (0, 2, sr, bs); r.prepareToPlay (sr, bs);
     r.setStateInformation (st2.getData(), (int) st2.getSize());
-    r.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f);
+    r.params.getParameter ("mode")->setValueNotifyingHost (1.0f);
     r.processBlock (buf, midi);
     r.pressKey (kpr77::KeyChain1); r.processBlock (buf, midi);
     kpr77::SeqDisplay f; r.getDisplay (f);
     std::printf ("restored song: [%s] [%s]\n", f.line1, f.line2);
     CHECK (std::string (f.line2).find ("3 BAR") != std::string::npos, "restored song bars");
     // parameter locks: WRITE, basic A-01, FUNC + 9 = LOCK, lock BD TUNE on the cursor step (0) to the top
-    r.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f);
+    r.params.getParameter ("mode")->setValueNotifyingHost (0.0f);
     auto rkey = [&] (int k) { r.pressKey (k); for (int i = 0; i < 4; ++i) { buf.clear(); r.processBlock (buf, midi); } };
     rkey (kpr77::KeyBasic); rkey (kpr77::KeyBasic);
     rkey (kpr77::KeyA); rkey (kpr77::KeyFunc); rkey (8);
@@ -133,7 +140,7 @@ int main()
     // the locked hit sounds higher: render one BD hit from step 0 and compare zero crossings with an unlocked one
     auto bdCrossings = [&] (Diode77Processor& pr)
     {
-        pr.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f);
+        pr.params.getParameter ("mode")->setValueNotifyingHost (1.0f);
         pr.pressKey (kpr77::KeyStart);
         int zc = 0; float prev = 0;
         for (int i = 0; i < (int) (0.2 * sr / bs); ++i)
@@ -145,7 +152,7 @@ int main()
         return zc;
     };
     const int zLocked = bdCrossings (r);
-    r.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f);
+    r.params.getParameter ("mode")->setValueNotifyingHost (0.0f);
     rkey (kpr77::KeySetLock + (0 << 8) + 255);   // remove
     const int zFree = bdCrossings (r);
     std::printf ("BD zero crossings in 0.2 s: locked %d, free %d\n", zLocked, zFree);
@@ -159,7 +166,7 @@ int main()
             { PositionInfo i; i.setIsPlaying (playing); i.setBpm (120.0); i.setPpqPosition (ppq); return i; }
         } head;
         Diode77Processor h; h.setPlayConfigDetails (0, 2, sr, bs); h.prepareToPlay (sr, bs); h.setPlayHead (&head);
-        h.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f);   // WRITE
+        h.params.getParameter ("mode")->setValueNotifyingHost (0.0f);   // WRITE
         auto hrun = [&] (double secs) { for (int i = 0; i < (int) (secs * sr / bs); ++i) { buf.clear(); h.processBlock (buf, midi); head.ppq += bs / sr * 2.0; } };
         hrun (0.1);
         const int mt0 = h.hitCount[8].load();
@@ -185,7 +192,7 @@ int main()
         h.pressKey (kpr77::KeyLock); hrun (0.05); h.getDisplay (hd);
         CHECK (! hd.lockMode, "LOCK third press: off");
         // the host loops back (Live's loop brace): the sequencer must keep playing, and a chosen pattern must start
-        h.params.getParameter ("modePlay")->setValueNotifyingHost (1.0f); hrun (0.05);
+        h.params.getParameter ("mode")->setValueNotifyingHost (1.0f); hrun (0.05);
         head.ppq += 32.0; hrun (0.5);                 // far ahead
         head.ppq = 0.0;                               // and back to the loop start
         const int bdL = h.hitCount[0].load(); hrun (4.0);

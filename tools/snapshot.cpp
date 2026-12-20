@@ -42,7 +42,7 @@ int main (int argc, char** argv)
     juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi;
     auto block = [&] { for (int i = 0; i < 3; ++i) { buf.clear(); proc.processBlock (buf, midi); } };
     proc.params.getParameter ("editSound")->setValueNotifyingHost (0.0f);
-    proc.params.getParameter ("modePlay")->setValueNotifyingHost (0.0f); block();
+    proc.params.getParameter ("mode")->setValueNotifyingHost (0.0f); block();
     for (int st = 0; st < 16; ++st) { if (st % 4 == 0) { proc.pressKey (8); block(); } proc.pressKey (kpr77::KeyStepUp); block(); }
     proc.pressKey (kpr77::KeyFunc); block(); proc.pressKey (8); block();
     const int vals[4] { 60, 140, 200, 254 };

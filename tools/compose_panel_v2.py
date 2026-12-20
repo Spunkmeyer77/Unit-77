@@ -31,12 +31,12 @@ def box(l, t, r, b):
     d.rectangle([s(l), s(t), s(r), s(b)], outline=(6, 6, 6, 255), width=round(s(3)))
     d.line([s(l) + s(3), s(b) + s(2), s(r) + s(2), s(b) + s(2)], fill=(100, 100, 100, 255), width=round(s(1.5)))   # lit lower edge
     d.line([s(r) + s(2), s(t) + s(3), s(r) + s(2), s(b) + s(2)], fill=(100, 100, 100, 255), width=round(s(1.5)))
-def slot(cx, cy):
-    d.rounded_rectangle([s(cx - 44), s(cy - 16), s(cx + 44), s(cy + 16)], radius=s(3), fill=(8, 8, 8, 255), outline=(70, 70, 70, 255), width=round(s(1.2)))
-    d.rounded_rectangle([s(cx - 40), s(cy - 12), s(cx + 40), s(cy - 7)], radius=s(2), fill=(20, 20, 20, 255))
+def slot(cx, cy, hw=44):
+    d.rounded_rectangle([s(cx - hw), s(cy - 16), s(cx + hw), s(cy + 16)], radius=s(3), fill=(8, 8, 8, 255), outline=(70, 70, 70, 255), width=round(s(1.2)))
+    d.rounded_rectangle([s(cx - hw + 4), s(cy - 12), s(cx + hw - 4), s(cy - 7)], radius=s(2), fill=(20, 20, 20, 255))
 box(690, 82, 868, 188); box(690, 193, 868, 298)
-slot(779, 140); slot(779, 247)
-text('WRITE', 738, 106, F(14)); text('PLAY', 818, 106, F(14)); text('MODE', 779, 172, F(17))
+slot(779, 140, 62); slot(779, 247)   # MODE has three positions: WRITE, TRAIN(ING), PLAY
+text('WRITE', 731, 106, F(12)); text('TRAIN', 779, 106, F(12)); text('PLAY', 827, 106, F(12)); text('MODE', 779, 172, F(17))
 text('FADERS', 738, 213, F(14)); text('SOUND', 818, 213, F(14)); text('EDIT SOUND', 779, 279, F(17))
 # LED windows (the plug-in draws the LEDs): top-left of the MODE box and of the tempo box
 for (x, y) in [(712, 88), (896, 88)]:

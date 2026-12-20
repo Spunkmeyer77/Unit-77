@@ -56,6 +56,7 @@ struct SeqDisplay
     bool write = false, chain = false, cmbn = false, accentArmed = false, funcArmed = false, eraseArmed = false,
          basicArmed = false, barSelect = false, running = false, basicView = true;
     int keyVoice = -1;       // the voice a key press just chose (EDIT SOUND follows it)
+    bool train = false;      // MODE at TRAINING
     bool lockMode = false;   // parameter locks: the bars show the lock values of lockKnob
     bool lockLive = false;   // LOCK LIVE: while running, knob turns lock the playing step
     int lockKnob = 0, lockStep = -1;
@@ -81,6 +82,7 @@ public:
 
     bool clapAndCymbalToggled = false;   // FUNC + 15 asks the processor to flip the parameter
     bool tomFlam = false;
+    bool train = false;                  // MODE at TRAINING: keys 1-16 play their sounds, nothing is written or chosen
 
     // state (patterns, songs, flam) for saving with the song
     juce::MemoryBlock save() const;
