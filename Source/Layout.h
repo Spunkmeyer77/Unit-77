@@ -23,7 +23,7 @@ constexpr P kTempoKnob {1270.7,252.6}, kVolumeKnob {2365.1,252.6};   // the cent
 constexpr float kKnobW = 179.5;   // a little smaller than the well, so its rim shows evenly all round
 
 constexpr float kFaderX[7] = { 1527.8, 1625.9, 1722.7, 1818.2, 1915.7, 2011.9, 2109.3 };
-constexpr float kFaderTop = 179.5, kFaderBottom = 336.0, kFaderCapW = 66.7;   // cap centre travel
+constexpr float kFaderTop = 179.5, kFaderBottom = 336.0, kFaderCapW = 47.8;   // cap centre travel
 
 constexpr P kModeSwitch {998.9,179.5}, kEditSwitch {998.9,316.7};
 constexpr float kSwitchW = 112.8, kSwitchH = 41.0, kSwitchNubW = 48.7;   // the slot, and the nub's width

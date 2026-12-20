@@ -109,7 +109,7 @@ void KnobSlider::paint (juce::Graphics& g)
 void FaderSlider::paint (juce::Graphics& g)
 {
     const float p = (float) valueToProportionOfLength (getValue());
-    const float w = (float) getWidth() * 0.86f, h = w * img.fader.getHeight() / (float) img.fader.getWidth();
+    const float w = (float) getWidth() * 0.86f, h = w * img.fader.getHeight() / (float) img.fader.getWidth() * 1.12f;   // a little taller, like the real caps
     const float cy = juce::jmap (p, travelBottom, travelTop);
     const juce::Rectangle<float> r (getWidth() * 0.5f - w * 0.5f, cy - h * 0.5f, w, h);
     g.setColour (juce::Colours::black.withAlpha (0.5f));
