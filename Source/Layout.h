@@ -19,8 +19,8 @@ constexpr float kRightTopW = 93.6, kRightTopH = 92.3;
 constexpr P kRightBot[6] = { {1507.9,836.0}, {1674.6,836.0}, {1846.5,836.0}, {2038.8,836.0}, {2202.9,836.0}, {2400.4,836.0} };
 constexpr float kRightBotW = 115.4, kRightBotH = 125.7, kStartW = 125.7;
 
-constexpr P kTempoKnob {1269.4,230.8}, kVolumeKnob {2364.5,230.8};
-constexpr float kKnobW = 194.9;
+constexpr P kTempoKnob {1270.7,252.6}, kVolumeKnob {2365.1,252.6};   // the centres of the panel's knob wells
+constexpr float kKnobW = 179.5;   // a little smaller than the well, so its rim shows evenly all round
 
 constexpr float kFaderX[7] = { 1527.8, 1625.9, 1722.7, 1818.2, 1915.7, 2011.9, 2109.3 };
 constexpr float kFaderTop = 179.5, kFaderBottom = 336.0, kFaderCapW = 66.7;   // cap centre travel

@@ -37,25 +37,25 @@ def slot(cx, cy):
 box(690, 82, 868, 188); box(690, 193, 868, 298)
 slot(779, 140); slot(779, 247)
 text('WRITE', 738, 106, F(14)); text('PLAY', 818, 106, F(14)); text('MODE', 779, 172, F(17))
-text('FADERS', 740, 213, F(14)); text('SOUND', 818, 213, F(14)); text('EDIT SOUND', 779, 279, F(17))
+text('FADERS', 738, 213, F(14)); text('SOUND', 818, 213, F(14)); text('EDIT SOUND', 779, 279, F(17))
 # LED windows (the plug-in draws the LEDs): top-left of the MODE box and of the tempo box
 for (x, y) in [(712, 88), (896, 88)]:
     d.rectangle([s(x - 20), s(y - 8), s(x + 20), s(y + 8)], fill=(18, 18, 20, 255))
 
 # --- tempo, faders, volume
-cx, cy = 990, 180
+cx, cy = 991, 197   # the centre of the tempo well (measured)
 for i in range(11):   # tempo scale dots
-    a = math.radians(-135 + 27 * i); r = 92
+    a = math.radians(-135 + 27 * i); r = 88
     d.ellipse([s(cx + r * math.sin(a)) - s(2.6), s(cy - r * math.cos(a)) - s(2.6), s(cx + r * math.sin(a)) + s(2.6), s(cy - r * math.cos(a)) + s(2.6)], fill=cream)
-text('SLOW', 915, 268, F(16)); text('FAST', 1068, 268, F(16)); text('TEMPO', 990, 322, F(18))
+text('SLOW', 991 - 86, 283, F(16)); text('FAST', 991 + 86, 283, F(16)); text('TEMPO', 991, 322, F(18))
 text('MAX', 1148, 119, F(11)); text('MIN', 1148, 276, F(11)); text('MAX', 1684, 119, F(11)); text('MIN', 1684, 276, F(11))
 for x, n in zip([1191.5, 1268, 1343.5, 1418, 1494, 1569, 1645], ['METRONOME', 'ACCENT', 'BD', 'SD', 'HH', 'CYM/CLPS', 'TOM']):
     text(n, x - (8 if n == 'METRONOME' else 0), 322, F(15 if len(n) < 9 else 12.5))
-cx = 1844
+cx = 1844.5   # the centre of the volume well (measured), cy as above
 for i in range(11):   # volume scale 0..10
     a = math.radians(-135 + 27 * i); r = 96
     text(str(i), cx + r * math.sin(a), cy - r * math.cos(a), F(12))
-text('VOLUME', 1844, 322, F(18))
+text('VOLUME', 1844.5, 322, F(18))
 
 # --- LCD frame: cover the small button the empty panel had (the plug-in draws its own), then the buttons' labels
 fr = bg.crop((round(s(160)), round(s(244)), round(s(205)), round(s(280))))
