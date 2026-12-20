@@ -34,6 +34,10 @@ int main (int argc, char** argv)
         if (auto* b = dynamic_cast<PanelKey*> (c))
             if (b->getName() == "4") { b->triggerClick(); break; }
     save ("panel_sound.png");
+    for (auto* c : ed->getChildren()) if (auto* b = dynamic_cast<PanelKey*> (c)) if (b->getName() == "13") { b->triggerClick(); break; }
+    save ("panel_sound_hh.png");
+    for (auto* c : ed->getChildren()) if (auto* b = dynamic_cast<PanelKey*> (c)) if (b->getName() == "3") { b->triggerClick(); break; }
+    save ("panel_sound_cy.png");
     // LOCK mode on A-01: a BD on every 4th step, BD TUNE locked on four steps
     juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi;
     auto block = [&] { for (int i = 0; i < 3; ++i) { buf.clear(); proc.processBlock (buf, midi); } };

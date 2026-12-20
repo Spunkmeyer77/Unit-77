@@ -602,7 +602,9 @@ void Diode77Editor::resized()
     const auto mine = knobsOf (soundPage);
     for (size_t i = 0; i < mine.size(); ++i)
     {
-        soundKnobs[(size_t) mine[i]]->setBounds (at (kFaderAreaX + 110 + (float) i * 180, kFaderAreaY + 130, 112, 112));
+        // centred on the plate whatever the number of knobs (2, 3 or 4), 180 apart
+        const float x = kFaderAreaX + kFaderAreaW * 0.5f + ((float) i - (float) (mine.size() - 1) * 0.5f) * 180.0f;
+        soundKnobs[(size_t) mine[i]]->setBounds (at (x, kFaderAreaY + 143, 112, 112));   // knobs + captions centred below the title
         lockKnobs[(size_t) mine[i]]->setBounds (soundKnobs[(size_t) mine[i]]->getBounds());
     }
     ownOutButton.setBounds (at (kFaderAreaX + kFaderAreaW - 52, kFaderAreaY + 26, 50, 28));
