@@ -1,43 +1,42 @@
-// Diode 77 - Transistor Labs. Where everything sits on the panel, in pixels of the 2544 x 992 panel image
-// (Assets/panel.jpg, made by tools/compose_panel_mock.py --panel). The editor scales it all together.
+// Diode 77 - Transistor Labs. Where everything sits on the panel, in pixels of the 2544 x 1017 panel image
+// (Assets/panel.jpg, made by tools/compose_panel_v2.py from the ChatGPT panel). The editor scales it all together.
 #pragma once
 
 namespace layout
 {
-constexpr float kPanelW = 2544.0f, kPanelH = 992.0f;
+constexpr float kPanelW = 2544.0f, kPanelH = 1017.0f;
 
 struct P { float x, y; };
 
-// keys: centre and the key cap's width on the panel
-constexpr P kRow1[8] = { {147,618}, {317,618}, {488,618}, {655,618}, {822,618}, {988,618}, {1155,618}, {1322,618} };
-constexpr P kRow2[8] = { {147,800}, {317,800}, {488,800}, {655,800}, {822,800}, {988,800}, {1155,800}, {1322,800} };
-constexpr float kRowKeyW = 104;
+// keys: centre and the size the key (with its bezel) is drawn at
+constexpr P kRow1[8] = { {147.5,630.9}, {315.4,630.9}, {486.0,630.9}, {655.2,630.9}, {823.2,630.9}, {989.9,630.9}, {1156.6,630.9}, {1323.3,630.9} };
+constexpr P kRow2[8] = { {147.5,821.9}, {315.4,821.9}, {486.0,821.9}, {655.2,821.9}, {823.2,821.9}, {989.9,821.9}, {1156.6,821.9}, {1323.3,821.9} };
+constexpr float kRowKeyW = 106.4, kRowKeyH = 92.3;
 // FUNC SET, GROUP A B C, CHAIN I II, BASIC
-constexpr P kRightTop[7] = { {1497,616}, {1662,616}, {1804,616}, {1947,616}, {2115,616}, {2252,616}, {2412,616} };
-constexpr float kRightTopW = 86;
+constexpr P kRightTop[7] = { {1497.7,630.9}, {1660.5,630.9}, {1805.4,630.9}, {1949.0,630.9}, {2115.7,630.9}, {2251.6,630.9}, {2414.5,630.9} };
+constexpr float kRightTopW = 93.6, kRightTopH = 92.3;
 // CHAIN WRITE, STEP DOWN, STEP UP, D.C., D.S., START/STOP
-constexpr P kRightBot[6] = { {1508,811}, {1676,818}, {1847,818}, {2039,816}, {2198,810}, {2397,818} };
-constexpr float kRightBotW = 118, kStartW = 140;
+constexpr P kRightBot[6] = { {1507.9,836.0}, {1674.6,836.0}, {1846.5,836.0}, {2038.8,836.0}, {2202.9,836.0}, {2400.4,836.0} };
+constexpr float kRightBotW = 115.4, kRightBotH = 125.7, kStartW = 125.7;
 
-constexpr P kTempoKnob { 1272, 233 }, kVolumeKnob { 2365, 233 };
-constexpr float kKnobW = 176;
+constexpr P kTempoKnob {1269.4,230.8}, kVolumeKnob {2364.5,230.8};
+constexpr float kKnobW = 194.9;
 
-constexpr float kFaderX[7] = { 1527, 1624, 1721, 1818, 1914, 2010, 2107 };
-constexpr float kFaderTop = 168, kFaderBottom = 328, kFaderCapW = 66;   // cap centre travel
+constexpr float kFaderX[7] = { 1527.8, 1625.9, 1722.7, 1818.2, 1915.7, 2011.9, 2109.3 };
+constexpr float kFaderTop = 179.5, kFaderBottom = 336.0, kFaderCapW = 66.7;   // cap centre travel
 
-constexpr P kModeSwitch { 993, 167 }, kEditSwitch { 993, 302 };
-constexpr float kSwitchTravel = 37;   // nub centre from the slot centre, left or right
+constexpr P kModeSwitch {998.9,179.5}, kEditSwitch {998.9,316.7};
+constexpr float kSwitchW = 112.8, kSwitchH = 41.0, kSwitchNubW = 48.7;   // the slot, and the nub's width
 
-constexpr P kLedTempo { 918, 101 }, kLedRecord { 1146, 101 };   // the LED windows (52 x 22)
+constexpr P kLedTempo {913.0,112.8}, kLedRecord {1148.9,112.8};   // the LED windows
 
-// LCD glass (inside the silver frame), the LIGHT button, the version print
-constexpr float kLcdX = 137, kLcdY = 130, kLcdW = 661, kLcdH = 147;
-constexpr P kLightButton { 156, 323 };
-constexpr float kLightW = 50, kLightH = 34;
-constexpr P kLockButton { 330, 323 }, kMetroButton { 500, 323 };   // same size as LIGHT
-constexpr P kVersion { 790, 330 };
+// LCD glass (inside the silver frame), the LIGHT / LOCK / METRO buttons, the version print
+constexpr float kLcdX = 137.2, kLcdY = 141.0, kLcdW = 660.4, kLcdH = 151.3;
+constexpr P kLightButton {156.4,336.0}, kLockButton {307.7,336.0}, kMetroButton {459.0,336.0};
+constexpr float kLightW = 59.0, kLightH = 26.9;
+constexpr P kVersion {856.5,337.2};
 
-// the fader area (EDIT SOUND shows the sound knobs here) and the logo (About window)
-constexpr float kFaderAreaX = 1434, kFaderAreaY = 96, kFaderAreaW = 774, kFaderAreaH = 272;
-constexpr float kLogoX = 60, kLogoY = 378, kLogoW = 400, kLogoH = 76;
+// the fader area (EDIT SOUND shows the sound knobs here) and the brand (About window)
+constexpr float kFaderAreaX = 1432.3, kFaderAreaY = 107.7, kFaderAreaW = 773.2, kFaderAreaH = 271.8;
+constexpr float kLogoX = 70.5, kLogoY = 384.7, kLogoW = 718.1, kLogoH = 89.8;
 }

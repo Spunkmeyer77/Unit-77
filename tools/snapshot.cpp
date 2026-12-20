@@ -9,7 +9,7 @@ int main (int argc, char** argv)
     Diode77Processor proc;
     proc.prepareToPlay (48000, 512);
     std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
-    ed->setSize (2544, 992);
+    ed->setSize (2544, 1017);
     auto pump = [] { for (int i = 0; i < 6; ++i) juce::MessageManager::getInstance()->runDispatchLoopUntil (40); };
     auto save = [&] (const char* name)
     {

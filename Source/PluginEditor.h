@@ -13,7 +13,7 @@
 
 struct PanelImages
 {
-    juce::Image panel, knob, fader, keyUp, keyDown, startUp, startDown;
+    juce::Image panel, knob, fader, keyUp, keyDown, startUp, startDown, switchNub, buttonBlack;
     juce::Typeface::Ptr inter, serif, symbols;
     PanelImages();
 };
@@ -59,12 +59,14 @@ class SlideSwitch : public juce::ToggleButton
 {
 public:
     void paintButton (juce::Graphics&, bool, bool) override;
+    const juce::Image* nub = nullptr;      // the cream nub (photo)
 };
 
 class LightButton : public juce::ToggleButton
 {
 public:
     void paintButton (juce::Graphics&, bool, bool down) override;
+    const juce::Image* cap = nullptr;      // the small black button (photo)
 };
 
 class Led : public juce::Component

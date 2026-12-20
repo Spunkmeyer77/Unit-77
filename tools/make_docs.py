@@ -84,6 +84,9 @@ doc = SimpleDocTemplate(str(root / 'docs' / 'Diode77-Manual.pdf'), pagesize=A4, 
 if MAKE_MANUAL: doc.build(story, onFirstPage=page, onLaterPages=page)
 
 hist = [Paragraph('DIODE 77', T), Paragraph('Update history', ParagraphStyle('sub2', parent=B, textColor=GOLD, fontSize=12)), Spacer(1, 6),
+        chapter('Version 0.1.9',
+            Paragraph('- New panel, made from new photo-style parts: cream square keys, cream knobs with a dark skirt, golden fader caps, cream switch nubs, black buttons. '
+                      'All labels are printed sharp on the panel. The window keeps its new proportions (2544 x 1017 at full size).', B)),
         chapter('Version 0.1.8',
             Paragraph('- Separate outputs: besides the main stereo output, the AU / VST3 plug-in has seven mono outputs - BD, SD, Low Tom, High Tom, Clap, HH (closed and open) and Cymbal.<br/>'
                       '- Each sound page (EDIT SOUND) has an OWN OUT button at the top right: when it is on (red lamp), that drum plays only on its own output and leaves the main mix. '

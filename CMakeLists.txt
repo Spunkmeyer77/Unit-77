@@ -51,7 +51,7 @@ juce_add_plugin(Diode77
 # the panel pictures and fonts
 juce_add_binary_data(Diode77Assets SOURCES
     Assets/panel.jpg Assets/knob.png Assets/fader.png Assets/key_up.png Assets/key_down.png
-    Assets/start_up.png Assets/start_down.png
+    Assets/start_up.png Assets/start_down.png Assets/switch_nub.png Assets/button_black.png
     Assets/fonts/Inter-Bold.otf Assets/fonts/DejaVuSerif-BoldItalic.ttf Assets/fonts/DejaVuSans-Bold.ttf)
 
 # the circuit engine (engine/core, GNU AGPLv3) and the KPR-77 voices

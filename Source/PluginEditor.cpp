@@ -68,6 +68,8 @@ PanelImages::PanelImages()
     keyDown = load (BinaryData::key_down_png, BinaryData::key_down_pngSize);
     startUp = load (BinaryData::start_up_png, BinaryData::start_up_pngSize);
     startDown = load (BinaryData::start_down_png, BinaryData::start_down_pngSize);
+    switchNub = load (BinaryData::switch_nub_png, BinaryData::switch_nub_pngSize);
+    buttonBlack = load (BinaryData::button_black_png, BinaryData::button_black_pngSize);
     inter = juce::Typeface::createSystemTypefaceFor (BinaryData::InterBold_otf, BinaryData::InterBold_otfSize);
     serif = juce::Typeface::createSystemTypefaceFor (BinaryData::DejaVuSerifBoldItalic_ttf, BinaryData::DejaVuSerifBoldItalic_ttfSize);
     symbols = juce::Typeface::createSystemTypefaceFor (BinaryData::DejaVuSansBold_ttf, BinaryData::DejaVuSansBold_ttfSize);
@@ -82,8 +84,8 @@ void KnobSlider::paint (juce::Graphics& g)
     const bool lockStyle = fixedValue >= 0.0f;
     const float angle = juce::jmap (lockStyle ? fixedValue : (float) valueToProportionOfLength (getValue()), -2.35f, 2.35f);
     // contact shadow
-    g.setColour (juce::Colours::black.withAlpha (0.45f));
-    g.fillEllipse (c.x - d * 0.47f + d * 0.03f, c.y - d * 0.47f + d * 0.05f, d * 0.94f, d * 0.94f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f));
+    g.fillEllipse (c.x - d * 0.48f + d * 0.015f, c.y - d * 0.48f + d * 0.03f, d * 0.96f, d * 0.96f);
     const float s = d / (float) img.knob.getWidth();
     g.setOpacity (1.0f);
     g.drawImageTransformed (img.knob, juce::AffineTransform::translation (-img.knob.getWidth() * 0.5f, -img.knob.getHeight() * 0.5f)
@@ -121,16 +123,11 @@ void PanelKey::paintButton (juce::Graphics& g, bool, bool down)
     const bool pressed = down || latched;
     const auto& im = isOrange ? (pressed ? img.startDown : img.startUp) : (pressed ? img.keyDown : img.keyUp);
     auto b = getLocalBounds().toFloat();
-    const float w = b.getWidth() * (pressed ? 0.97f : 1.0f);
-    const float h = w * im.getHeight() / (float) im.getWidth();
-    const juce::Rectangle<float> r (b.getCentreX() - w * 0.5f, b.getCentreY() - h * 0.5f + (pressed ? b.getHeight() * 0.02f : 0), w, h);
-    if (! pressed)
-    {
-        g.setColour (juce::Colours::black.withAlpha (0.45f));
-        g.fillRoundedRectangle (r.translated (w * 0.03f, w * 0.06f).reduced (w * 0.03f), w * 0.08f);
-    }
+    const juce::Rectangle<float> r = b;   // the photo, bezel included, fills the key's place
+    const float w = r.getWidth();
     g.setOpacity (1.0f);
     g.drawImage (im, r);
+    if (pressed && ! isOrange && &im == &img.keyUp) { g.setColour (juce::Colours::black.withAlpha (0.08f)); g.fillRect (r.reduced (w * 0.1f)); }
     // corner triangle (bar-select number on keys 1-10, plain on D.C.)
     if (corner > 0 || mark)
     {
@@ -157,24 +154,25 @@ void PanelKey::paintButton (juce::Graphics& g, bool, bool down)
 void SlideSwitch::paintButton (juce::Graphics& g, bool, bool)
 {
     const auto b = getLocalBounds().toFloat();
-    const float k = b.getHeight() / 30.0f;   // design: the nub 34 x 28 inside a 100 x 30 area
-    const float cx = b.getCentreX() + (getToggleState() ? 1.0f : -1.0f) * layout::kSwitchTravel * 0.5f * k;
-    const juce::Rectangle<float> nub (cx - 17 * k, b.getCentreY() - 14 * k, 34 * k, 28 * k);
-    g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRoundedRectangle (nub.translated (2 * k, 3 * k), 3 * k);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffeccb86), nub.getX(), nub.getY(), juce::Colour (0xffc99a52), nub.getX(), nub.getBottom(), false));
-    g.fillRoundedRectangle (nub, 3 * k);
-    g.setColour (juce::Colour (0xff7a5e34)); g.drawRoundedRectangle (nub, 3 * k, 1.5f * k);
-    g.setColour (juce::Colour (0xff9a7848)); g.drawLine (cx, nub.getY() + 4 * k, cx, nub.getBottom() - 4 * k, 1.5f * k);
+    // the nub sits at the left or right end of the slot (the component is the slot)
+    const float nw = b.getWidth() * (layout::kSwitchNubW / layout::kSwitchW);
+    const float nh = (nub != nullptr && nub->isValid()) ? nw * nub->getHeight() / (float) nub->getWidth() : b.getHeight() * 0.7f;
+    const float cx = getToggleState() ? b.getRight() - nw * 0.5f - b.getHeight() * 0.08f : b.getX() + nw * 0.5f + b.getHeight() * 0.08f;
+    const juce::Rectangle<float> r (cx - nw * 0.5f, b.getCentreY() - nh * 0.5f, nw, nh);
+    g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRoundedRectangle (r.translated (nw * 0.04f, nh * 0.08f), nh * 0.15f);
+    if (nub != nullptr && nub->isValid()) { g.setOpacity (1.0f); g.drawImage (*nub, r); }
 }
 
 void LightButton::paintButton (juce::Graphics& g, bool, bool down)
 {
     const auto b = getLocalBounds().toFloat().reduced (1);
     const bool on = down || getToggleState();
-    g.setColour (juce::Colours::black.withAlpha (on ? 0.0f : 0.25f));
-    g.fillRoundedRectangle (b.translated (0, 2), 4);
-    g.setGradientFill (juce::ColourGradient (on ? juce::Colour (0xff1a1a1c) : juce::Colour (0xff3a3a3e), b.getX(), b.getY(), juce::Colour (0xff141416), b.getX(), b.getBottom(), false));
-    g.fillRoundedRectangle (on ? b.translated (0, 1.5f) : b, 4);
+    if (cap != nullptr && cap->isValid())
+    {
+        g.setOpacity (1.0f);
+        g.drawImage (*cap, on ? b.reduced (b.getWidth() * 0.02f).translated (0, 1.0f) : b);
+        if (on) { g.setColour (juce::Colours::black.withAlpha (0.18f)); g.fillRoundedRectangle (b.reduced (b.getWidth() * 0.12f, b.getHeight() * 0.2f), 3); }
+    }
     if (getToggleState())   // a small lamp in the cap shows it is on
     {
         const auto lamp = juce::Rectangle<float> (b.getWidth() * 0.5f, b.getHeight() * 0.22f).withCentre (b.getCentre().translated (0, 1.5f));
@@ -303,6 +301,8 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
     touchedKnob = -1; touchTimer = 0;   // the attachments set the values above; nothing was touched yet
 
     addAndMakeVisible (modeSwitch); addAndMakeVisible (editSwitch); addAndMakeVisible (lightButton);
+    modeSwitch.nub = editSwitch.nub = &img.switchNub;
+    lightButton.cap = lockButton.cap = metroButton.cap = ownOutButton.cap = &img.buttonBlack;
     modeAtt = std::make_unique<ButtonAtt> (prm, "modePlay", modeSwitch);
     editAtt = std::make_unique<ButtonAtt> (prm, "editSound", editSwitch);
     lightAtt = std::make_unique<ButtonAtt> (prm, "light", lightButton);
@@ -344,9 +344,9 @@ Diode77Editor::Diode77Editor (Diode77Processor& p) : AudioProcessorEditor (&p), 
     anim = animTarget = editSwitch.getToggleState() ? 1.0f : 0.0f;   // opens as it was, no slide
     addChildComponent (about);
     setResizable (true, true);
-    setResizeLimits (954, 372, 2544, 992);
+    setResizeLimits (954, 381, 2544, 1017);
     if (auto* c = getConstrainer()) c->setFixedAspectRatio (kPanelW / kPanelH);
-    setSize (1272, 496);
+    setSize (1272, 508);
     showPage();
     startTimerHz (30);
 }
@@ -606,24 +606,24 @@ void Diode77Editor::resized()
         lockKnobs[(size_t) mine[i]]->setBounds (soundKnobs[(size_t) mine[i]]->getBounds());
     }
     ownOutButton.setBounds (at (kFaderAreaX + kFaderAreaW - 52, kFaderAreaY + 26, 50, 28));
-    modeSwitch.setBounds (at (kModeSwitch.x, kModeSwitch.y, 100, 30));
-    editSwitch.setBounds (at (kEditSwitch.x, kEditSwitch.y, 100, 30));
+    modeSwitch.setBounds (at (kModeSwitch.x, kModeSwitch.y, kSwitchW, kSwitchH));
+    editSwitch.setBounds (at (kEditSwitch.x, kEditSwitch.y, kSwitchW, kSwitchH));
     lightButton.setBounds (at (kLightButton.x, kLightButton.y, kLightW, kLightH));
     lockButton.setBounds (at (kLockButton.x, kLockButton.y, kLightW, kLightH));
     metroButton.setBounds (at (kMetroButton.x, kMetroButton.y, kLightW, kLightH));
-    ledTempo.setBounds (at (kLedTempo.x, kLedTempo.y, 100, 50));
-    ledRecord.setBounds (at (kLedRecord.x, kLedRecord.y, 100, 50));
+    ledTempo.setBounds (at (kLedTempo.x, kLedTempo.y, 116, 58));
+    ledRecord.setBounds (at (kLedRecord.x, kLedRecord.y, 116, 58));
     lcd.setBounds (juce::Rectangle<float> (kLcdX * k, kLcdY * k, kLcdW * k, kLcdH * k).toNearestInt());
     for (int i = 0; i < 8; ++i)
     {
-        keys[(size_t) i]->setBounds (at (kRow1[i].x, kRow1[i].y, kRowKeyW, kRowKeyW));
-        keys[(size_t) i + 8]->setBounds (at (kRow2[i].x, kRow2[i].y, kRowKeyW, kRowKeyW));
+        keys[(size_t) i]->setBounds (at (kRow1[i].x, kRow1[i].y, kRowKeyW, kRowKeyH));
+        keys[(size_t) i + 8]->setBounds (at (kRow2[i].x, kRow2[i].y, kRowKeyW, kRowKeyH));
     }
-    for (int i = 0; i < 7; ++i) keys[(size_t) 16 + (size_t) i]->setBounds (at (kRightTop[i].x, kRightTop[i].y, kRightTopW, kRightTopW));
+    for (int i = 0; i < 7; ++i) keys[(size_t) 16 + (size_t) i]->setBounds (at (kRightTop[i].x, kRightTop[i].y, kRightTopW, kRightTopH));
     for (int i = 0; i < 6; ++i)
     {
         const float w = i == 5 ? kStartW : kRightBotW;
-        keys[(size_t) 23 + (size_t) i]->setBounds (at (kRightBot[i].x, kRightBot[i].y, w, w));
+        keys[(size_t) 23 + (size_t) i]->setBounds (at (kRightBot[i].x, kRightBot[i].y, w, kRightBotH));
     }
     if (about.isVisible()) about.setBounds (getLocalBounds());
 }
